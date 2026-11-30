@@ -12,6 +12,11 @@
 -- 1. HAPUS TABEL LAMA
 
 DROP TABLE IF EXISTS riwayat_stok CASCADE;
+DROP TABLE IF EXISTS detail_transaksi_opsi CASCADE;
+DROP TABLE IF EXISTS menu_addon CASCADE;
+DROP TABLE IF EXISTS addon CASCADE;
+DROP TABLE IF EXISTS menu_opsi_bahan CASCADE;
+DROP TABLE IF EXISTS menu_opsi CASCADE;
 DROP TABLE IF EXISTS detail_kustomisasi_transaksi CASCADE;
 DROP TABLE IF EXISTS detail_opsi_kustomisasi CASCADE;
 DROP TABLE IF EXISTS opsi_kustomisasi CASCADE;
@@ -215,7 +220,74 @@ CREATE INDEX idx_detail_id_menu
     ON detail_transaksi(id_menu);
 
 
--- 10. TABEL OPSI_KUSTOMISASI
+-- 10. TABEL MENU_OPSI & MENU_OPSI_BAHAN
+
+CREATE TABLE IF NOT EXISTS menu_opsi (
+    id_opsi SERIAL PRIMARY KEY,
+    id_menu INT NOT NULL REFERENCES menu(id_menu) ON DELETE CASCADE,
+    grup_opsi VARCHAR(50) NOT NULL DEFAULT 'Varian',
+    nama_opsi VARCHAR(100) NOT NULL,
+    tambahan_harga NUMERIC(12,2) NOT NULL DEFAULT 0,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_menu_opsi_menu ON menu_opsi(id_menu);
+CREATE INDEX IF NOT EXISTS idx_menu_opsi_grup ON menu_opsi(grup_opsi);
+
+CREATE TABLE IF NOT EXISTS menu_opsi_bahan (
+    id_opsi_bahan SERIAL PRIMARY KEY,
+    id_opsi INT NOT NULL REFERENCES menu_opsi(id_opsi) ON DELETE CASCADE,
+    id_bahan INT NOT NULL REFERENCES bahan_baku(id_bahan) ON DELETE CASCADE,
+    faktor_pengali NUMERIC(5,2) NOT NULL DEFAULT 1.00,
+    CONSTRAINT uq_opsi_bahan UNIQUE (id_opsi, id_bahan)
+);
+
+CREATE INDEX IF NOT EXISTS idx_menu_opsi_bahan_opsi ON menu_opsi_bahan(id_opsi);
+CREATE INDEX IF NOT EXISTS idx_menu_opsi_bahan_bahan ON menu_opsi_bahan(id_bahan);
+
+
+-- 11. TABEL ADDON & MENU_ADDON
+
+CREATE TABLE IF NOT EXISTS addon (
+    id_addon SERIAL PRIMARY KEY,
+    nama_addon VARCHAR(100) NOT NULL,
+    harga NUMERIC(12,2) NOT NULL DEFAULT 0,
+    id_bahan INT NULL REFERENCES bahan_baku(id_bahan) ON DELETE RESTRICT,
+    jumlah_pemakaian NUMERIC(12,3) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'aktif',
+    create_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    update_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_addon_status ON addon(status);
+CREATE INDEX IF NOT EXISTS idx_addon_id_bahan ON addon(id_bahan);
+
+CREATE TABLE IF NOT EXISTS menu_addon (
+    id_menu INT NOT NULL REFERENCES menu(id_menu) ON DELETE CASCADE,
+    id_addon INT NOT NULL REFERENCES addon(id_addon) ON DELETE CASCADE,
+    PRIMARY KEY (id_menu, id_addon)
+);
+
+CREATE INDEX IF NOT EXISTS idx_menu_addon_menu ON menu_addon(id_menu);
+CREATE INDEX IF NOT EXISTS idx_menu_addon_addon ON menu_addon(id_addon);
+
+
+-- 12. TABEL DETAIL_TRANSAKSI_OPSI
+
+CREATE TABLE IF NOT EXISTS detail_transaksi_opsi (
+    id_detail_opsi SERIAL PRIMARY KEY,
+    id_detail INT NOT NULL REFERENCES detail_transaksi(id_detail) ON DELETE CASCADE,
+    jenis VARCHAR(20) NOT NULL CHECK (jenis IN ('opsi', 'addon')),
+    id_referensi INT NULL,
+    nama_pilihan VARCHAR(100) NOT NULL,
+    harga_tambahan NUMERIC(12,2) NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_detail_transaksi_opsi_detail ON detail_transaksi_opsi(id_detail);
+
+
+-- 13. TABEL OPSI_KUSTOMISASI (LEGACY COMPATIBILITY)
 
 CREATE TABLE IF NOT EXISTS public.opsi_kustomisasi (
     id_opsi SERIAL PRIMARY KEY,
@@ -235,9 +307,6 @@ CREATE TABLE IF NOT EXISTS public.opsi_kustomisasi (
         CHECK (tipe_pilihan IN ('single', 'multiple'))
 );
 
-
--- 11. TABEL DETAIL_OPSI_KUSTOMISASI
-
 CREATE TABLE IF NOT EXISTS public.detail_opsi_kustomisasi (
     id_detail_opsi SERIAL PRIMARY KEY,
     id_opsi INTEGER NOT NULL,
@@ -254,9 +323,6 @@ CREATE TABLE IF NOT EXISTS public.detail_opsi_kustomisasi (
     CONSTRAINT chk_harga_tambahan
         CHECK (harga_tambahan >= 0)
 );
-
-
--- 12. TABEL DETAIL_KUSTOMISASI_TRANSAKSI
 
 CREATE TABLE IF NOT EXISTS public.detail_kustomisasi_transaksi (
     id_detail_kustomisasi SERIAL PRIMARY KEY,

@@ -452,7 +452,195 @@ class TransaksiModel
                 );
             }
 
-            // 2. SIMPAN TRANSAKSI
+            // 2. QUERY PREPARED STATEMENTS UNTUK VALIDASI DAN PERHITUNGAN
+            $stmtCekMenu = $this->pdo->prepare("
+                SELECT id_menu, nama_menu, harga, stok_menu, status
+                FROM menu
+                WHERE id_menu = :id_menu
+                FOR UPDATE
+            ");
+
+            $stmtCekOpsi = $this->pdo->prepare("
+                SELECT id_opsi, id_menu, grup_opsi, nama_opsi, tambahan_harga
+                FROM menu_opsi
+                WHERE id_opsi = :id_opsi
+            ");
+
+            $stmtCekAddon = $this->pdo->prepare("
+                SELECT id_addon, nama_addon, harga, id_bahan, jumlah_pemakaian, status
+                FROM addon
+                WHERE id_addon = :id_addon
+            ");
+
+            $stmtResep = $this->pdo->prepare("
+                SELECT r.id_bahan, r.jumlah_pemakaian
+                FROM resep r
+                WHERE r.id_menu = :id_menu
+                ORDER BY r.id_bahan ASC
+            ");
+
+            // Query untuk mengecek apakah menu memiliki baris resep (bahan baku)
+            $stmtCekAdaResep = $this->pdo->prepare("
+                SELECT COUNT(*) FROM resep WHERE id_menu = :id_menu
+            ");
+
+            $stmtOpsiBahan = $this->pdo->prepare("
+                SELECT mob.id_bahan, mob.faktor_pengali
+                FROM menu_opsi_bahan mob
+                WHERE mob.id_opsi = :id_opsi
+            ");
+
+            // 3. PROSES & VALIDASI HARGA SELURUH ITEM DARI DATABASE
+            $processedItems = [];
+            $subtotalKalkulasi = 0.0;
+            $totalItemKalkulasi = 0;
+
+            foreach ($data['items'] as $item) {
+                $idMenu = (int) ($item['id_menu'] ?? $item['id'] ?? 0);
+                $jumlah = (int) ($item['jumlah'] ?? $item['qty'] ?? 0);
+
+                if ($idMenu <= 0 || $jumlah <= 0) {
+                    throw new RuntimeException('Data menu atau jumlah pesanan tidak valid.');
+                }
+
+                $stmtCekMenu->execute([':id_menu' => $idMenu]);
+                $menu = $stmtCekMenu->fetch(PDO::FETCH_ASSOC);
+
+                if (!$menu) {
+                    throw new RuntimeException("Menu dengan ID {$idMenu} tidak ditemukan.");
+                }
+
+                $statusMenu = strtolower(trim((string) ($menu['status'] ?? '')));
+                if (!in_array($statusMenu, ['aktif', 'tersedia'], true)) {
+                    throw new RuntimeException("Menu '{$menu['nama_menu']}' saat ini tidak tersedia.");
+                }
+
+                $hargaDasar = (float) $menu['harga'];
+                $totalTambahanOpsi = 0.0;
+                $daftarOpsiValid = [];
+
+                // Ambil ID opsi yang dipilih
+                $opsiIds = [];
+                if (!empty($item['opsi_ids']) && is_array($item['opsi_ids'])) {
+                    $opsiIds = array_map('intval', $item['opsi_ids']);
+                } elseif (!empty($item['opsi']) && is_array($item['opsi'])) {
+                    foreach ($item['opsi'] as $o) {
+                        $oId = (int) (is_array($o) ? ($o['id_opsi'] ?? 0) : $o);
+                        if ($oId > 0) $opsiIds[] = $oId;
+                    }
+                }
+
+                // Ambil data opsi dari DB & pastikan opsi milik menu ini (maks 1 per grup)
+                $grupDipilih = [];
+                foreach ($opsiIds as $idOpsi) {
+                    $stmtCekOpsi->execute([':id_opsi' => $idOpsi]);
+                    $rowOpsi = $stmtCekOpsi->fetch(PDO::FETCH_ASSOC);
+
+                    if (!$rowOpsi) {
+                        throw new RuntimeException("Pilihan opsi dengan ID {$idOpsi} tidak ditemukan.");
+                    }
+
+                    if ((int) $rowOpsi['id_menu'] !== $idMenu) {
+                        throw new RuntimeException("Opsi '{$rowOpsi['nama_opsi']}' tidak berlaku untuk menu '{$menu['nama_menu']}'.");
+                    }
+
+                    $grupOpsiNama = $rowOpsi['grup_opsi'];
+                    if (isset($grupDipilih[$grupOpsiNama])) {
+                        throw new RuntimeException("Hanya boleh memilih maksimal 1 opsi untuk grup '{$grupOpsiNama}'.");
+                    }
+                    $grupDipilih[$grupOpsiNama] = true;
+
+                    $tambahanOpsi = (float) $rowOpsi['tambahan_harga'];
+                    $totalTambahanOpsi += $tambahanOpsi;
+
+                    $daftarOpsiValid[] = $rowOpsi;
+                }
+
+                // Ambil ID addon yang dipilih
+                $addonIds = [];
+                if (!empty($item['addon_ids']) && is_array($item['addon_ids'])) {
+                    $addonIds = array_map('intval', $item['addon_ids']);
+                } elseif (!empty($item['addon']) && is_array($item['addon'])) {
+                    foreach ($item['addon'] as $a) {
+                        $aId = (int) (is_array($a) ? ($a['id_addon'] ?? 0) : $a);
+                        if ($aId > 0) $addonIds[] = $aId;
+                    }
+                }
+
+                $totalTambahanAddon = 0.0;
+                $daftarAddonValid = [];
+
+                foreach ($addonIds as $idAddon) {
+                    $stmtCekAddon->execute([':id_addon' => $idAddon]);
+                    $rowAddon = $stmtCekAddon->fetch(PDO::FETCH_ASSOC);
+
+                    if (!$rowAddon) {
+                        throw new RuntimeException("Add-On dengan ID {$idAddon} tidak ditemukan.");
+                    }
+
+                    $totalTambahanAddon += (float) $rowAddon['harga'];
+                    $daftarAddonValid[] = $rowAddon;
+                }
+
+                $hargaSatuanItem = $hargaDasar + $totalTambahanOpsi + $totalTambahanAddon;
+                $subtotalItem = $hargaSatuanItem * $jumlah;
+
+                $subtotalKalkulasi += $subtotalItem;
+                $totalItemKalkulasi += $jumlah;
+
+                // Format catatan_item ringkasan (opsi, add-on, catatan)
+                $catatanMurni = !empty($item['catatan']) ? trim((string) $item['catatan']) : '';
+                $ringkasanBagian = [];
+
+                if (!empty($daftarOpsiValid)) {
+                    $ringkasanBagian[] = implode(', ', array_map(fn($o) => $o['grup_opsi'] . ': ' . $o['nama_opsi'], $daftarOpsiValid));
+                }
+                if (!empty($daftarAddonValid)) {
+                    $ringkasanBagian[] = 'Topping: ' . implode(', ', array_map(fn($a) => $a['nama_addon'], $daftarAddonValid));
+                }
+                if ($catatanMurni !== '') {
+                    $ringkasanBagian[] = 'Catatan: ' . $catatanMurni;
+                }
+
+                $catatanItemDetail = !empty($ringkasanBagian) ? implode(' | ', $ringkasanBagian) : null;
+
+                // Cek apakah menu memiliki resep bahan baku
+                $stmtCekAdaResep->execute([':id_menu' => $idMenu]);
+                $punyaResep = (int) $stmtCekAdaResep->fetchColumn() > 0;
+
+                $processedItems[] = [
+                    'id_menu' => $idMenu,
+                    'menu' => $menu,
+                    'jumlah' => $jumlah,
+                    'harga_satuan' => $hargaSatuanItem,
+                    'subtotal' => $subtotalItem,
+                    'catatan_item' => $catatanItemDetail,
+                    'opsi' => $daftarOpsiValid,
+                    'addon' => $daftarAddonValid,
+                    'punya_resep' => $punyaResep,
+                ];
+            }
+
+            // 4. HITUNG DISKON DAN TOTAL TRANSAKSI
+            $diskon = max(0, (float) ($data['diskon'] ?? 0));
+            $diskon = min($diskon, $subtotalKalkulasi);
+            $total = max(0, $subtotalKalkulasi - $diskon);
+
+            $metodeBayar = strtolower(trim((string) ($data['metode_pembayaran'] ?? 'tunai'))) === 'qris'
+                ? 'qris'
+                : 'tunai';
+
+            $nominalBayar = $metodeBayar === 'qris'
+                ? $total
+                : max(0, (float) ($data['nominal_bayar'] ?? 0));
+
+            if ($metodeBayar === 'tunai' && $nominalBayar < $total) {
+                throw new RuntimeException('Uang yang diterima kurang dari total tagihan pesanan!');
+            }
+
+            $kembalian = max(0, $nominalBayar - $total);
+
+            // 5. SIMPAN HEADER TRANSAKSI
             $sqlTrx = "
                 INSERT INTO transaksi (
                     kode_transaksi,
@@ -485,17 +673,16 @@ class TransaksiModel
             ";
 
             $stmtTrx = $this->pdo->prepare($sqlTrx);
-
             $stmtTrx->execute([
                 ':kode' => $kode,
                 ':nama_customer' => $data['nama_customer'] ?? null,
-                ':total_item' => (int) ($data['total_item'] ?? 0),
-                ':subtotal' => (float) ($data['subtotal'] ?? 0),
-                ':diskon' => (float) ($data['diskon'] ?? 0),
-                ':total' => (float) ($data['total'] ?? 0),
-                ':metode_pembayaran' => $data['metode_pembayaran'] ?? 'tunai',
-                ':nominal_bayar' => (float) ($data['nominal_bayar'] ?? 0),
-                ':kembalian' => (float) ($data['kembalian'] ?? 0),
+                ':total_item' => $totalItemKalkulasi,
+                ':subtotal' => $subtotalKalkulasi,
+                ':diskon' => $diskon,
+                ':total' => $total,
+                ':metode_pembayaran' => $metodeBayar,
+                ':nominal_bayar' => $nominalBayar,
+                ':kembalian' => $kembalian,
                 ':catatan_transaksi' => $data['catatan_transaksi'] ?? null,
                 ':id_user' => $idUser,
                 ':id_shift' => $idShift,
@@ -507,7 +694,7 @@ class TransaksiModel
                 throw new RuntimeException('Gagal menyimpan data transaksi.');
             }
 
-            // 3. QUERY DETAIL TRANSAKSI
+            // 6. SIMPAN DETAIL_TRANSAKSI & DETAIL_TRANSAKSI_OPSI
             $sqlDetail = "
                 INSERT INTO detail_transaksi (
                     id_transaksi,
@@ -524,19 +711,26 @@ class TransaksiModel
                     :subtotal,
                     :catatan_item
                 )
+                RETURNING id_detail
             ";
-
             $stmtDetail = $this->pdo->prepare($sqlDetail);
 
-            // 4. QUERY STOK MENU
-            $sqlCekMenu = "
-                SELECT stok_menu
-                FROM menu
-                WHERE id_menu = :id_menu
-                FOR UPDATE
+            $sqlDetailOpsi = "
+                INSERT INTO detail_transaksi_opsi (
+                    id_detail,
+                    jenis,
+                    id_referensi,
+                    nama_pilihan,
+                    harga_tambahan
+                ) VALUES (
+                    :id_detail,
+                    :jenis,
+                    :id_referensi,
+                    :nama_pilihan,
+                    :harga_tambahan
+                )
             ";
-
-            $stmtCekMenu = $this->pdo->prepare($sqlCekMenu);
+            $stmtDetailOpsi = $this->pdo->prepare($sqlDetailOpsi);
 
             $sqlKurangMenu = "
                 UPDATE menu
@@ -545,46 +739,155 @@ class TransaksiModel
                 WHERE id_menu = :id_menu
                   AND stok_menu >= :jumlah_cek
             ";
-
             $stmtKurangMenu = $this->pdo->prepare($sqlKurangMenu);
 
-            // 5. QUERY RESEP DAN BAHAN BAKU
-            $sqlResep = "
-                SELECT
-                    r.id_bahan,
-                    r.jumlah_pemakaian,
-                    b.nama_bahan,
-                    b.satuan,
-                    b.stok_bahan,
-                    b.minimum_stok
-                FROM resep r
-                INNER JOIN bahan_baku b
-                    ON r.id_bahan = b.id_bahan
-                WHERE r.id_menu = :id_menu
-                ORDER BY r.id_bahan ASC
-                FOR UPDATE OF b
-            ";
+            foreach ($processedItems as $pItem) {
+                $idMenu = $pItem['id_menu'];
+                $jumlah = $pItem['jumlah'];
 
-            $stmtResep = $this->pdo->prepare($sqlResep);
+                $stmtDetail->execute([
+                    ':id_transaksi' => $idTransaksi,
+                    ':id_menu' => $idMenu,
+                    ':jumlah' => $jumlah,
+                    ':harga_satuan' => $pItem['harga_satuan'],
+                    ':subtotal' => $pItem['subtotal'],
+                    ':catatan_item' => $pItem['catatan_item'],
+                ]);
+
+                $idDetail = (int) $stmtDetail->fetchColumn();
+
+                // Simpan opsi terpilih ke detail_transaksi_opsi
+                foreach ($pItem['opsi'] as $opsiRow) {
+                    $namaPilihan = $opsiRow['grup_opsi'] . ': ' . $opsiRow['nama_opsi'];
+                    $stmtDetailOpsi->execute([
+                        ':id_detail' => $idDetail,
+                        ':jenis' => 'opsi',
+                        ':id_referensi' => (int) $opsiRow['id_opsi'],
+                        ':nama_pilihan' => $namaPilihan,
+                        ':harga_tambahan' => (float) $opsiRow['tambahan_harga'],
+                    ]);
+                }
+
+                // Simpan addon terpilih ke detail_transaksi_opsi
+                foreach ($pItem['addon'] as $addonRow) {
+                    $stmtDetailOpsi->execute([
+                        ':id_detail' => $idDetail,
+                        ':jenis' => 'addon',
+                        ':id_referensi' => (int) $addonRow['id_addon'],
+                        ':nama_pilihan' => $addonRow['nama_addon'],
+                        ':harga_tambahan' => (float) $addonRow['harga'],
+                    ]);
+                }
+
+                // Kurangi stok_menu HANYA jika menu ini TIDAK memiliki resep bahan baku.
+                // Jika menu punya resep, stok dikurangi melalui kalkulasi bahan baku (langkah 7-8),
+                // bukan dari stok_menu — sehingga menu dengan stok_menu=0 tidak memblokir transaksi.
+                if (!$pItem['punya_resep'] && $pItem['menu']['stok_menu'] !== null) {
+                    if ((float) $pItem['menu']['stok_menu'] < $jumlah) {
+                        throw new RuntimeException("Stok produk '{$pItem['menu']['nama_menu']}' tidak mencukupi.");
+                    }
+
+                    $stmtKurangMenu->execute([
+                        ':jumlah' => $jumlah,
+                        ':id_menu' => $idMenu,
+                        ':jumlah_cek' => $jumlah,
+                    ]);
+
+                    if ($stmtKurangMenu->rowCount() !== 1) {
+                        throw new RuntimeException("Gagal memperbarui stok produk '{$pItem['menu']['nama_menu']}'.");
+                    }
+                }
+            }
+
+            // 7. KALKULASI KEBUTUHAN BAHAN BAKU AGREGAT (RESEP + OPSI_BAHAN + ADDON)
+            $kebutuhanBahan = []; // [$idBahan => float totalKebutuhan]
+            $menuBahanRef = [];   // [$idBahan => id_menu]
+
+            foreach ($processedItems as $pItem) {
+                $idMenu = $pItem['id_menu'];
+                $jumlah = $pItem['jumlah'];
+
+                // 7A. Ambil faktor pengali per bahan dari opsi varian yang dipilih pada item ini
+                $faktorPerBahan = [];
+                foreach ($pItem['opsi'] as $o) {
+                    $idOpsi = (int) $o['id_opsi'];
+                    $stmtOpsiBahan->execute([':id_opsi' => $idOpsi]);
+                    $rowsOpsiBahan = $stmtOpsiBahan->fetchAll(PDO::FETCH_ASSOC);
+
+                    foreach ($rowsOpsiBahan as $ob) {
+                        $idB = (int) $ob['id_bahan'];
+                        $f = (float) $ob['faktor_pengali'];
+                        if (!isset($faktorPerBahan[$idB])) {
+                            $faktorPerBahan[$idB] = $f;
+                        } else {
+                            // Jika ada beberapa opsi mengikat bahan yang sama, kalikan faktor pengalinya
+                            $faktorPerBahan[$idB] *= $f;
+                        }
+                    }
+                }
+
+                // 7B. Kebutuhan dari resep menu
+                $stmtResep->execute([':id_menu' => $idMenu]);
+                $daftarResep = $stmtResep->fetchAll(PDO::FETCH_ASSOC);
+
+                foreach ($daftarResep as $r) {
+                    $idBahan = (int) $r['id_bahan'];
+                    $pemakaian = (float) $r['jumlah_pemakaian'];
+                    $faktorEfektif = isset($faktorPerBahan[$idBahan]) ? (float) $faktorPerBahan[$idBahan] : 1.00;
+
+                    $kebutuhanResep = $pemakaian * $faktorEfektif * $jumlah;
+
+                    if (!isset($kebutuhanBahan[$idBahan])) {
+                        $kebutuhanBahan[$idBahan] = 0.0;
+                    }
+                    $kebutuhanBahan[$idBahan] += $kebutuhanResep;
+                    $menuBahanRef[$idBahan] = $idMenu;
+                }
+
+                // 7C. Kebutuhan dari addon terpilih
+                foreach ($pItem['addon'] as $a) {
+                    $idBahanAddon = !empty($a['id_bahan']) ? (int) $a['id_bahan'] : 0;
+                    $pemakaianAddon = (float) ($a['jumlah_pemakaian'] ?? 0);
+
+                    if ($idBahanAddon > 0 && $pemakaianAddon > 0) {
+                        $kebutuhanAddon = $pemakaianAddon * $jumlah;
+                        if (!isset($kebutuhanBahan[$idBahanAddon])) {
+                            $kebutuhanBahan[$idBahanAddon] = 0.0;
+                        }
+                        $kebutuhanBahan[$idBahanAddon] += $kebutuhanAddon;
+                        if (!isset($menuBahanRef[$idBahanAddon])) {
+                            $menuBahanRef[$idBahanAddon] = $idMenu;
+                        }
+                    }
+                }
+            }
+
+            // 8. EKSEKUSI PEMOTONGAN STOK BAHAN BAKU & PENCATATAN RIWAYAT MUTASI POS
+            // Urutkan id_bahan untuk mencegah potensi deadlock database
+            ksort($kebutuhanBahan);
+
+            $sqlCekBahan = "
+                SELECT id_bahan, nama_bahan, stok_bahan, satuan, minimum_stok
+                FROM bahan_baku
+                WHERE id_bahan = :id_bahan
+                FOR UPDATE
+            ";
+            $stmtCekBahan = $this->pdo->prepare($sqlCekBahan);
 
             $sqlKurangBahan = "
                 UPDATE bahan_baku
-                SET
-                    stok_bahan = stok_bahan - :kurang,
+                SET stok_bahan = stok_bahan - :kurang,
                     status_stok = CASE
-                        WHEN stok_bahan - :kurang_cek <= COALESCE(minimum_stok, 0)
-                        THEN 'menipis'
+                        WHEN (stok_bahan - :kurang_status) <= 0 THEN 'habis'
+                        WHEN (stok_bahan - :kurang_status2) <= COALESCE(minimum_stok, 0) THEN 'menipis'
                         ELSE 'aman'
                     END,
                     update_at = CURRENT_TIMESTAMP
                 WHERE id_bahan = :id_bahan
                   AND stok_bahan >= :kurang_batas
             ";
-
             $stmtKurangBahan = $this->pdo->prepare($sqlKurangBahan);
 
-            // 6. QUERY RIWAYAT STOK POS
-            // id_menu disimpan agar bahan dapat ditampilkan di bawah menu asalnya.
             $sqlRiwayatPOS = "
                 INSERT INTO riwayat_stok (
                     id_bahan,
@@ -614,118 +917,58 @@ class TransaksiModel
                     :keterangan
                 )
             ";
-
             $stmtRiwayatPOS = $this->pdo->prepare($sqlRiwayatPOS);
 
-            // 7. PROSES ITEM PESANAN
-            foreach ($data['items'] as $item) {
-                $idMenu = (int) ($item['id_menu'] ?? 0);
-                $jumlah = (int) ($item['jumlah'] ?? 0);
+            foreach ($kebutuhanBahan as $idBahan => $totalKebutuhan) {
+                // Jika kebutuhan suatu bahan bernilai 0 (misal No Sugar), lewati pemotongan dan jangan catat mutasi 0
+                if ($totalKebutuhan <= 0) {
+                    continue;
+                }
 
-                if ($idMenu <= 0 || $jumlah <= 0) {
+                $stmtCekBahan->execute([':id_bahan' => $idBahan]);
+                $bahan = $stmtCekBahan->fetch(PDO::FETCH_ASSOC);
+
+                if (!$bahan) {
+                    throw new RuntimeException("Bahan baku dengan ID {$idBahan} tidak ditemukan.");
+                }
+
+                $stokSebelum = (float) $bahan['stok_bahan'];
+
+                if ($stokSebelum < $totalKebutuhan) {
                     throw new RuntimeException(
-                        'Data menu atau jumlah pesanan tidak valid.'
+                        "Stok bahan baku '{$bahan['nama_bahan']}' tidak mencukupi. Tersedia: {$stokSebelum} {$bahan['satuan']}, Dibutuhkan: {$totalKebutuhan} {$bahan['satuan']}."
                     );
                 }
 
-                $stmtDetail->execute([
+                $stokSesudah = $stokSebelum - $totalKebutuhan;
+
+                $stmtKurangBahan->execute([
+                    ':kurang' => $totalKebutuhan,
+                    ':kurang_status' => $totalKebutuhan,
+                    ':kurang_status2' => $totalKebutuhan,
+                    ':kurang_batas' => $totalKebutuhan,
+                    ':id_bahan' => $idBahan,
+                ]);
+
+                if ($stmtKurangBahan->rowCount() !== 1) {
+                    throw new RuntimeException("Gagal memperbarui stok bahan baku '{$bahan['nama_bahan']}'.");
+                }
+
+                $stmtRiwayatPOS->execute([
+                    ':id_bahan' => $idBahan,
+                    ':id_menu' => $menuBahanRef[$idBahan] ?? null,
+                    ':id_user' => $idUser,
                     ':id_transaksi' => $idTransaksi,
-                    ':id_menu' => $idMenu,
-                    ':jumlah' => $jumlah,
-                    ':harga_satuan' => (float) ($item['harga_satuan'] ?? 0),
-                    ':subtotal' => (float) ($item['subtotal'] ?? 0),
-                    ':catatan_item' => $item['catatan_item'] ?? null,
+                    ':nama_bahan' => $bahan['nama_bahan'],
+                    ':satuan' => $bahan['satuan'],
+                    ':jumlah' => $totalKebutuhan,
+                    ':stok_sebelum' => $stokSebelum,
+                    ':stok_sesudah' => $stokSesudah,
+                    ':keterangan' => 'Pengurangan otomatis dari transaksi POS',
                 ]);
-
-                // 7A. CEK DAN KURANGI STOK MENU
-                $stmtCekMenu->execute([
-                    ':id_menu' => $idMenu
-                ]);
-
-                $menu = $stmtCekMenu->fetch(PDO::FETCH_ASSOC);
-
-                if (!$menu) {
-                    throw new RuntimeException(
-                        'Menu dengan ID ' . $idMenu . ' tidak ditemukan.'
-                    );
-                }
-
-                if ($menu['stok_menu'] !== null) {
-                    if ((float) $menu['stok_menu'] < $jumlah) {
-                        throw new RuntimeException('Stok menu tidak mencukupi.');
-                    }
-
-                    $stmtKurangMenu->execute([
-                        ':jumlah' => $jumlah,
-                        ':id_menu' => $idMenu,
-                        ':jumlah_cek' => $jumlah,
-                    ]);
-
-                    if ($stmtKurangMenu->rowCount() !== 1) {
-                        throw new RuntimeException('Gagal memperbarui stok menu.');
-                    }
-                }
-
-                // 7B. AMBIL RESEP MENU
-                $stmtResep->execute([
-                    ':id_menu' => $idMenu
-                ]);
-
-                $daftarResep = $stmtResep->fetchAll(PDO::FETCH_ASSOC);
-
-                // 7C. KURANGI STOK DAN CATAT RIWAYAT BAHAN
-                foreach ($daftarResep as $resep) {
-                    $idBahan = (int) $resep['id_bahan'];
-
-                    $totalPakai =
-                        (float) $resep['jumlah_pemakaian'] * $jumlah;
-
-                    $stokSebelum = (float) $resep['stok_bahan'];
-
-                    if ($totalPakai <= 0) {
-                        throw new RuntimeException('Takaran resep tidak valid.');
-                    }
-
-                    if ($stokSebelum < $totalPakai) {
-                        throw new RuntimeException(
-                            'Stok bahan baku ' .
-                            $resep['nama_bahan'] .
-                            ' tidak mencukupi.'
-                        );
-                    }
-
-                    $stokSesudah = $stokSebelum - $totalPakai;
-
-                    $stmtKurangBahan->execute([
-                        ':kurang' => $totalPakai,
-                        ':kurang_cek' => $totalPakai,
-                        ':kurang_batas' => $totalPakai,
-                        ':id_bahan' => $idBahan,
-                    ]);
-
-                    if ($stmtKurangBahan->rowCount() !== 1) {
-                        throw new RuntimeException(
-                            'Gagal memperbarui stok bahan baku.'
-                        );
-                    }
-
-                    // Catat riwayat dengan ID menu yang sedang diproses.
-                    $stmtRiwayatPOS->execute([
-                        ':id_bahan' => $idBahan,
-                        ':id_menu' => $idMenu,
-                        ':id_user' => $idUser,
-                        ':id_transaksi' => $idTransaksi,
-                        ':nama_bahan' => $resep['nama_bahan'],
-                        ':satuan' => $resep['satuan'],
-                        ':jumlah' => $totalPakai,
-                        ':stok_sebelum' => $stokSebelum,
-                        ':stok_sesudah' => $stokSesudah,
-                        ':keterangan' => 'Pengurangan otomatis dari transaksi POS'
-                    ]);
-                }
             }
 
-            // 8. SIMPAN SEMUA PERUBAHAN
+            // 9. SIMPAN SEMUA PERUBAHAN
             $this->pdo->commit();
 
             return [
@@ -794,6 +1037,7 @@ class TransaksiModel
 
         $sqlItems = "
             SELECT
+                dt.id_detail,
                 dt.jumlah AS qty,
                 dt.harga_satuan,
                 dt.subtotal,
@@ -811,7 +1055,23 @@ class TransaksiModel
         $stmtItems->bindValue(':id_transaksi', $id_transaksi, PDO::PARAM_INT);
         $stmtItems->execute();
 
-        $trx['items'] = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+        $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+        $sqlOpsi = "
+            SELECT id_detail_opsi, jenis, id_referensi, nama_pilihan, harga_tambahan
+            FROM detail_transaksi_opsi
+            WHERE id_detail = :id_detail
+            ORDER BY jenis DESC, id_detail_opsi ASC
+        ";
+        $stmtOpsi = $this->pdo->prepare($sqlOpsi);
+
+        foreach ($items as &$it) {
+            $stmtOpsi->execute([':id_detail' => (int) $it['id_detail']]);
+            $it['opsi_addon'] = $stmtOpsi->fetchAll(PDO::FETCH_ASSOC);
+        }
+        unset($it);
+
+        $trx['items'] = $items;
 
         return $trx;
     }

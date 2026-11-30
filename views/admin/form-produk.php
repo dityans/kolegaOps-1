@@ -1,9 +1,13 @@
 
 <?php
 // views/admin/form-produk.php
-// Form Tambah & Edit Produk, Resep, dan Kustomisasi Menu - KolegaOps
+// Form Tambah & Edit Produk, Resep, Opsi Varian, dan Add-On Menu - KolegaOps
 
 $daftarKustomisasiForm = $dataKustomisasiAktif ?? [];
+$dataOpsiVarianAktif   = $dataOpsiVarianAktif ?? [];
+$daftarMasterAddon     = $daftarMasterAddon ?? [];
+$dataMenuAddonIds      = $dataMenuAddonIds ?? [];
+$daftarBahan           = $daftarBahan ?? [];
 ?>
 
 <!DOCTYPE html>
@@ -313,55 +317,119 @@ $daftarKustomisasiForm = $dataKustomisasiAktif ?? [];
                     </div>
 
                     <!-- ====================================== -->
-                    <!-- PENGATURAN KUSTOMISASI MENU -->
+                    <!-- 1. PENGATURAN DROPDOWN OPSI VARIAN -->
                     <!-- ====================================== -->
 
                     <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-5">
 
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
-
                             <div>
-                                <h4 class="font-bold text-slate-900 text-base">
-                                    Pengaturan Kustomisasi Menu
+                                <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                    <span>⚙️ Pengaturan Dropdown Opsi Varian</span>
                                 </h4>
-
                                 <p class="text-xs text-slate-500 mt-1">
-                                    Atur pilihan tambahan yang dapat dipilih pelanggan melalui kasir.
+                                    Setiap grup opsi menjadi dropdown di kasir (1 pilihan per grup). Tiap opsi dapat mengikat satu atau lebih bahan baku resep dengan faktor pengali takaran.
                                 </p>
                             </div>
 
                             <button type="button"
-                                    onclick="tambahKelompokKustomisasi()"
-                                    class="bg-brand-navy hover:bg-brand-lightNavy text-white px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap">
-                                + Tambah Kelompok
+                                    onclick="tambahGrupOpsi()"
+                                    class="bg-brand-navy hover:bg-brand-lightNavy text-white px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer">
+                                + Tambah Grup Opsi
                             </button>
-
                         </div>
 
-                        <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
-                            <p class="text-xs text-blue-800 leading-relaxed">
-                                <strong>Single:</strong> Kasir hanya dapat memilih satu pilihan dalam kelompok.
-                                <br>
-                                <strong>Multiple:</strong> Kasir dapat memilih beberapa pilihan sekaligus.
-                                <br>
-                                <strong>Wajib dipilih:</strong> Pelanggan harus memilih minimal satu pilihan sebelum pesanan ditambahkan.
-                            </p>
+                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs text-blue-900 leading-relaxed">
+                            <p><strong>💡 Panduan Faktor Pengali Bahan Baku:</strong></p>
+                            <ul class="list-disc ml-4 mt-1 space-y-0.5">
+                                <li><code>1.00</code> = 100% takaran resep (contoh: <em>Normal Sugar</em>).</li>
+                                <li><code>0.50</code> = 50% takaran resep (contoh: <em>Less Sugar</em>).</li>
+                                <li><code>0.00</code> = 0% / tidak memotong stok bahan ini (contoh: <em>No Sugar</em>).</li>
+                                <li><code>1.50</code> = 150% takaran resep (contoh: <em>Extra Shot / Extra Sweet</em>).</li>
+                            </ul>
                         </div>
 
-                        <div id="containerKustomisasi" class="space-y-5"></div>
+                        <div id="containerGrupOpsi" class="space-y-6"></div>
 
-                        <div id="pesanKustomisasiKosong"
+                        <div id="pesanOpsiKosong"
                              class="text-center border-2 border-dashed border-slate-300 rounded-xl p-8">
-
                             <p class="font-semibold text-slate-600 text-sm">
-                                Belum ada kustomisasi menu
+                                Belum ada grup opsi varian
                             </p>
-
                             <p class="text-xs text-slate-400 mt-1">
-                                Klik tombol Tambah Kelompok untuk membuat pilihan menu.
+                                Klik tombol <strong>+ Tambah Grup Opsi</strong> di atas untuk membuat grup dropdown (contoh: 'Level Gula', 'Level Es').
                             </p>
-
                         </div>
+
+                    </div>
+
+                    <!-- ====================================== -->
+                    <!-- 2. PEMETAAN MASTER ADD-ON MENU -->
+                    <!-- ====================================== -->
+
+                    <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-5">
+
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                    <span>✨ Pemetaan Master Add-On / Topping</span>
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Pilih add-on yang tersedia untuk menu ini. Kasir dapat memilih lebih dari satu add-on saat pesanan dibuat.
+                                </p>
+                            </div>
+
+                            <a href="index.php?controller=addon&action=index" target="_blank"
+                               class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 shadow-sm">
+                                <span>Kelola Master Add-On</span>
+                                <span>↗</span>
+                            </a>
+                        </div>
+
+                        <?php if (empty($daftarMasterAddon)): ?>
+                            <div class="text-center border-2 border-dashed border-slate-300 rounded-xl p-6 bg-white">
+                                <p class="font-semibold text-slate-600 text-sm">
+                                    Belum ada Master Add-On aktif
+                                </p>
+                                <p class="text-xs text-slate-400 mt-1">
+                                    Silakan tambahkan add-on/topping di menu 
+                                    <a href="index.php?controller=addon&action=index" target="_blank" class="text-blue-600 font-bold underline">Master Add-On</a> terlebih dahulu.
+                                </p>
+                            </div>
+                        <?php else: ?>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <?php foreach ($daftarMasterAddon as $a): 
+                                    $idAddon = (int) $a['id_addon'];
+                                    $isTerpilih = in_array($idAddon, $dataMenuAddonIds, true);
+                                    $hasBahan = !empty($a['id_bahan']);
+                                ?>
+                                    <label class="flex items-start p-3 bg-white border border-slate-200 rounded-xl hover:border-brand-navy cursor-pointer transition shadow-sm space-x-3">
+                                        <input type="checkbox"
+                                               name="menu_addon[]"
+                                               value="<?= $idAddon ?>"
+                                               <?= $isTerpilih ? 'checked' : '' ?>
+                                               class="h-4 w-4 mt-0.5 rounded border-slate-300 text-brand-navy focus:ring-brand-navy">
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-bold text-slate-800 text-xs truncate">
+                                                <?= htmlspecialchars($a['nama_addon']) ?>
+                                            </p>
+                                            <p class="text-xs font-extrabold text-brand-navy mt-0.5">
+                                                +Rp <?= number_format((float) $a['harga'], 0, ',', '.') ?>
+                                            </p>
+                                            <?php if ($hasBahan): ?>
+                                                <p class="text-[10px] text-slate-400 mt-1 truncate">
+                                                    📦 <?= htmlspecialchars($a['nama_bahan']) ?> (<?= (float) $a['jumlah_pemakaian'] ?> <?= htmlspecialchars($a['satuan']) ?>)
+                                                </p>
+                                            <?php else: ?>
+                                                <p class="text-[10px] text-slate-400 mt-1">
+                                                    Tanpa bahan baku
+                                                </p>
+                                            <?php endif; ?>
+                                        </div>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
 
                     </div>
 
@@ -467,9 +535,14 @@ $daftarKustomisasiForm = $dataKustomisasiAktif ?? [];
     <!-- ====================================== -->
 
     <script>
-        // Data kustomisasi dari database ketika produk diedit.
-        const dataKustomisasiAwal = <?= json_encode(
-            $daftarKustomisasiForm,
+        // Data opsi varian & bahan baku dari backend
+        const dataOpsiVarianAwal = <?= json_encode(
+            $dataOpsiVarianAktif,
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+
+        const daftarBahanMaster = <?= json_encode(
+            $daftarBahan,
             JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
         ) ?>;
 
@@ -525,247 +598,291 @@ $daftarKustomisasiForm = $dataKustomisasiAktif ?? [];
         }
 
         // ======================================
-        // KELOMPOK KUSTOMISASI
+        // PENGATURAN DROPDOWN OPSI VARIAN
         // ======================================
 
-        function tambahKelompokKustomisasi(data = {}) {
-            const container = document.getElementById('containerKustomisasi');
+        function tambahGrupOpsi(data = {}) {
+            const container = document.getElementById('containerGrupOpsi');
+            const gIndex = container.querySelectorAll('.grup-opsi-card').length;
 
-            const index = container.querySelectorAll('.kelompok-kustomisasi').length;
+            const namaGrup = escapeHtml(data.grup_opsi || '');
 
-            const namaOpsi = escapeHtml(data.nama_opsi || '');
-            const tipe = data.tipe_pilihan === 'multiple' ? 'multiple' : 'single';
-            const wajib = nilaiBoolean(data.wajib_dipilih);
+            const card = document.createElement('div');
+            card.className = 'grup-opsi-card bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4';
 
-            const kelompok = document.createElement('div');
-
-            kelompok.className = 'kelompok-kustomisasi bg-white border border-slate-200 rounded-xl p-5 shadow-sm';
-
-            kelompok.innerHTML = `
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-                    <div>
-                        <h5 class="font-bold text-slate-900 text-sm">
-                            Kelompok Kustomisasi
-                        </h5>
-                        <p class="text-xs text-slate-400 mt-1">
-                            Atur nama dan jenis pilihan.
-                        </p>
+            card.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex-1 mr-4">
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                            Nama Grup Opsi Dropdown <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text"
+                               class="input-nama-grup w-full sm:w-80 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                               placeholder="Contoh: Level Gula, Level Es, Ukuran Cup"
+                               value="${namaGrup}"
+                               required>
                     </div>
 
                     <button type="button"
-                            onclick="hapusKelompokKustomisasi(this)"
-                            class="text-red-500 hover:text-red-700 text-sm font-bold">
-                        Hapus Kelompok
+                            onclick="hapusGrupOpsi(this)"
+                            class="text-red-500 hover:text-red-700 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer">
+                        ✕ Hapus Grup
                     </button>
                 </div>
 
-                <div class="space-y-4">
+                <!-- DAFTAR PILIHAN OPSI DI DALAM GRUP -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h6 class="font-bold text-slate-800 text-xs uppercase tracking-wider">
+                            Pilihan Dropdown &amp; Bahan Terikat
+                        </h6>
+                        <button type="button"
+                                onclick="tambahBarisOpsi(this)"
+                                class="bg-blue-50 hover:bg-blue-100 text-brand-navy px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                            + Tambah Opsi
+                        </button>
+                    </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-2">
-                            Nama Kelompok
+                    <div class="container-opsi-list space-y-3"></div>
+                </div>
+            `;
+
+            container.appendChild(card);
+
+            const daftarOpsi = Array.isArray(data.opsi) ? data.opsi : [];
+            const btnTambahOpsi = card.querySelector('button[onclick="tambahBarisOpsi(this)"]');
+
+            if (daftarOpsi.length > 0) {
+                daftarOpsi.forEach(opsi => {
+                    tambahBarisOpsi(btnTambahOpsi, opsi);
+                });
+            } else {
+                tambahBarisOpsi(btnTambahOpsi, { nama_opsi: '', tambahan_harga: 0, is_default: true });
+            }
+
+            perbaruiNamaInputOpsi();
+            perbaruiTampilanOpsiKosong();
+        }
+
+        function hapusGrupOpsi(button) {
+            if (confirm('Hapus grup opsi ini beserta seluruh pilihan dan ikatan bahannya?')) {
+                button.closest('.grup-opsi-card').remove();
+                perbaruiNamaInputOpsi();
+                perbaruiTampilanOpsiKosong();
+            }
+        }
+
+        function tambahBarisOpsi(button, data = {}) {
+            const cardGrup = button.closest('.grup-opsi-card');
+            const containerOpsi = cardGrup.querySelector('.container-opsi-list');
+
+            const namaOpsi = escapeHtml(data.nama_opsi || '');
+            const tambahanHarga = Number(data.tambahan_harga || 0);
+            const isDefault = data.is_default === true || data.is_default === 'true' || data.is_default === 1 || data.is_default === '1';
+
+            const itemOpsi = document.createElement('div');
+            itemOpsi.className = 'opsi-item bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3';
+
+            itemOpsi.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <!-- Default Radio -->
+                    <div class="md:col-span-2 flex items-center space-x-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="radio"
+                                   class="input-default-radio h-4 w-4 text-brand-navy focus:ring-brand-navy"
+                                   ${isDefault ? 'checked' : ''}>
+                            <span class="ml-2 text-xs font-bold text-slate-700">Default</span>
                         </label>
+                    </div>
 
+                    <!-- Nama Opsi -->
+                    <div class="md:col-span-5">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                            Nama Opsi <span class="text-red-500">*</span>
+                        </label>
                         <input type="text"
-                               class="input-nama-kelompok w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm"
-                               placeholder="Contoh: Level Gula"
+                               class="input-nama-opsi w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                               placeholder="Contoh: Normal Sugar, Less Sugar"
                                value="${namaOpsi}"
                                required>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-2">
-                                Jenis Pilihan
-                            </label>
-
-                            <select class="input-tipe-kelompok w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm">
-                                <option value="single" ${tipe === 'single' ? 'selected' : ''}>
-                                    Single (Satu Pilihan)
-                                </option>
-
-                                <option value="multiple" ${tipe === 'multiple' ? 'selected' : ''}>
-                                    Multiple (Banyak Pilihan)
-                                </option>
-                            </select>
-                        </div>
-
-                        <div class="flex items-center pt-5">
-                            <input type="hidden"
-                                   class="input-wajib-hidden"
-                                   value="0">
-
-                            <input type="checkbox"
-                                   class="input-wajib mr-2 h-4 w-4 accent-blue-700"
-                                   value="1"
-                                   ${wajib ? 'checked' : ''}>
-
-                            <label class="text-sm font-medium text-slate-700">
-                                Wajib dipilih
-                            </label>
-                        </div>
-
+                    <!-- Tambahan Harga -->
+                    <div class="md:col-span-4">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                            Tambahan Harga (Rp)
+                        </label>
+                        <input type="number"
+                               min="0"
+                               step="500"
+                               class="input-harga-opsi w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                               placeholder="0"
+                               value="${tambahanHarga}">
                     </div>
 
-                    <div class="border-t border-slate-100 pt-4">
+                    <!-- Hapus Opsi -->
+                    <div class="md:col-span-1 flex justify-end">
+                        <button type="button"
+                                onclick="hapusBarisOpsi(this)"
+                                title="Hapus Opsi"
+                                class="text-red-500 hover:text-red-700 p-1 font-bold text-base cursor-pointer">
+                            ✕
+                        </button>
+                    </div>
+                </div>
 
-                        <div class="flex items-center justify-between mb-3">
-                            <div>
-                                <h6 class="font-bold text-slate-800 text-sm">
-                                    Daftar Pilihan
-                                </h6>
-                                <p class="text-xs text-slate-400 mt-1">
-                                    Tambahkan pilihan beserta harga tambahannya.
-                                </p>
-                            </div>
-
-                            <button type="button"
-                                    onclick="tambahPilihanKustomisasi(this)"
-                                    class="bg-blue-50 hover:bg-blue-100 text-brand-navy px-3 py-2 rounded-lg text-xs font-bold">
-                                + Tambah Pilihan
-                            </button>
-                        </div>
-
-                        <div class="container-pilihan space-y-3"></div>
-
+                <!-- RELASI BAHAN BAKU TERIKAT -->
+                <div class="bg-white border border-slate-100 rounded-lg p-3 space-y-2 mt-2">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                            <span>📦 Bahan Baku Terikat Resep:</span>
+                        </span>
+                        <button type="button"
+                                onclick="tambahBarisBahanOpsi(this)"
+                                class="text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded transition cursor-pointer">
+                            + Bahan Terkait
+                        </button>
                     </div>
 
+                    <div class="container-bahan-opsi space-y-2"></div>
                 </div>
             `;
 
-            container.appendChild(kelompok);
+            containerOpsi.appendChild(itemOpsi);
 
-            const daftarPilihan = Array.isArray(data.pilihan) ? data.pilihan : [];
+            const daftarBahan = Array.isArray(data.bahan) ? data.bahan : [];
+            const btnTambahBahan = itemOpsi.querySelector('button[onclick="tambahBarisBahanOpsi(this)"]');
 
-            daftarPilihan.forEach(function(pilihan) {
-                tambahPilihanKustomisasi(
-                    kelompok.querySelector('button[onclick="tambahPilihanKustomisasi(this)"]'),
-                    pilihan
-                );
+            daftarBahan.forEach(b => {
+                tambahBarisBahanOpsi(btnTambahBahan, b);
             });
 
-            perbaruiNamaInputKustomisasi();
-            perbaruiTampilanKosong();
+            perbaruiNamaInputOpsi();
         }
 
-        function hapusKelompokKustomisasi(button) {
-            const kelompok = button.closest('.kelompok-kustomisasi');
+        function hapusBarisOpsi(button) {
+            const cardOpsi = button.closest('.opsi-item');
+            const container = cardOpsi.parentElement;
 
-            if (confirm('Hapus kelompok kustomisasi ini beserta semua pilihannya?')) {
-                kelompok.remove();
-
-                perbaruiNamaInputKustomisasi();
-                perbaruiTampilanKosong();
+            if (container.querySelectorAll('.opsi-item').length > 1) {
+                cardOpsi.remove();
+                perbaruiNamaInputOpsi();
+            } else {
+                alert('Setiap grup opsi minimal harus memiliki satu pilihan.');
             }
         }
 
-        // ======================================
-        // PILIHAN KUSTOMISASI
-        // ======================================
+        function tambahBarisBahanOpsi(button, data = {}) {
+            const container = button.closest('.bg-white').querySelector('.container-bahan-opsi');
 
-        function tambahPilihanKustomisasi(button, data = {}) {
-            const kelompok = button.closest('.kelompok-kustomisasi');
-            const container = kelompok.querySelector('.container-pilihan');
+            const idBahanTerpilih = Number(data.id_bahan || 0);
+            const faktorPengali = data.faktor_pengali !== undefined && data.faktor_pengali !== null ? Number(data.faktor_pengali) : 1.00;
 
-            const namaPilihan = escapeHtml(data.nama_pilihan || '');
-            const hargaTambahan = Number(data.harga_tambahan || 0);
+            const row = document.createElement('div');
+            row.className = 'baris-bahan-opsi flex items-center gap-2 text-xs';
 
-            const pilihan = document.createElement('div');
+            let optionsHtml = '<option value="">-- Pilih Bahan Baku --</option>';
+            daftarBahanMaster.forEach(b => {
+                const isSelected = Number(b.id_bahan) === idBahanTerpilih ? 'selected' : '';
+                optionsHtml += `<option value="${b.id_bahan}" ${isSelected}>${escapeHtml(b.nama_bahan)} (${escapeHtml(b.satuan)})</option>`;
+            });
 
-            pilihan.className = 'pilihan-kustomisasi grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 border border-slate-100 p-3 rounded-lg';
-
-            pilihan.innerHTML = `
-                <div class="md:col-span-6">
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                        Nama Pilihan
-                    </label>
-
-                    <input type="text"
-                           class="input-nama-pilihan w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm"
-                           placeholder="Contoh: Less Sugar"
-                           value="${namaPilihan}"
-                           required>
+            row.innerHTML = `
+                <div class="flex-1">
+                    <select class="input-bahan-id w-full bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-navy" required>
+                        ${optionsHtml}
+                    </select>
                 </div>
-
-                <div class="md:col-span-5">
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                        Harga Tambahan (Rp)
-                    </label>
-
+                <div class="w-36 flex items-center gap-1.5">
+                    <span class="text-slate-400 font-semibold text-[11px]">x</span>
                     <input type="number"
+                           step="0.05"
                            min="0"
-                           step="500"
-                           class="input-harga-pilihan w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm"
-                           placeholder="0"
-                           value="${hargaTambahan}">
+                           class="input-faktor-pengali w-full bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-navy"
+                           placeholder="1.00"
+                           value="${faktorPengali}"
+                           required
+                           title="Faktor pengali: 1.00 = 100%, 0.50 = 50%, 0.00 = 0%">
                 </div>
-
-                <div class="md:col-span-1 flex justify-center pb-1">
-                    <button type="button"
-                            onclick="hapusPilihanKustomisasi(this)"
-                            class="text-red-500 hover:text-red-700 text-xl font-bold">
-                        ×
-                    </button>
-                </div>
+                <button type="button"
+                        onclick="hapusBarisBahanOpsi(this)"
+                        class="text-red-500 hover:text-red-700 px-1 font-bold text-sm cursor-pointer"
+                        title="Hapus Bahan Terkait">
+                    ✕
+                </button>
             `;
 
-            container.appendChild(pilihan);
-
-            perbaruiNamaInputKustomisasi();
+            container.appendChild(row);
+            perbaruiNamaInputOpsi();
         }
 
-        function hapusPilihanKustomisasi(button) {
-            const pilihan = button.closest('.pilihan-kustomisasi');
-            const container = pilihan.parentElement;
-
-            pilihan.remove();
-
-            perbaruiNamaInputKustomisasi();
+        function hapusBarisBahanOpsi(button) {
+            button.closest('.baris-bahan-opsi').remove();
+            perbaruiNamaInputOpsi();
         }
 
-        // ======================================
-        // PENAMAAN INPUT UNTUK DIKIRIM KE PHP
-        // ======================================
+        function perbaruiNamaInputOpsi() {
+            const grupCards = document.querySelectorAll('.grup-opsi-card');
 
-        function perbaruiNamaInputKustomisasi() {
-            const kelompok = document.querySelectorAll('.kelompok-kustomisasi');
+            grupCards.forEach((cardGrup, gIndex) => {
+                const inputNamaGrup = cardGrup.querySelector('.input-nama-grup');
+                if (inputNamaGrup) {
+                    inputNamaGrup.name = `grup_opsi[${gIndex}][nama_grup]`;
+                }
 
-            kelompok.forEach(function(itemKelompok, indexKelompok) {
+                const opsiItems = cardGrup.querySelectorAll('.opsi-item');
+                let hasCheckedDefault = false;
 
-                itemKelompok.querySelector('.input-nama-kelompok').name =
-                    `kustomisasi[${indexKelompok}][nama_opsi]`;
+                opsiItems.forEach((itemOpsi, oIndex) => {
+                    const radioDefault = itemOpsi.querySelector('.input-default-radio');
+                    if (radioDefault) {
+                        radioDefault.name = `grup_opsi[${gIndex}][default_opsi]`;
+                        radioDefault.value = oIndex;
+                        if (radioDefault.checked) {
+                            hasCheckedDefault = true;
+                        }
+                    }
 
-                itemKelompok.querySelector('.input-tipe-kelompok').name =
-                    `kustomisasi[${indexKelompok}][tipe_pilihan]`;
+                    const inputNamaOpsi = itemOpsi.querySelector('.input-nama-opsi');
+                    if (inputNamaOpsi) {
+                        inputNamaOpsi.name = `grup_opsi[${gIndex}][opsi][${oIndex}][nama_opsi]`;
+                    }
 
-                itemKelompok.querySelector('.input-wajib-hidden').name =
-                    `kustomisasi[${indexKelompok}][wajib_dipilih]`;
+                    const inputHargaOpsi = itemOpsi.querySelector('.input-harga-opsi');
+                    if (inputHargaOpsi) {
+                        inputHargaOpsi.name = `grup_opsi[${gIndex}][opsi][${oIndex}][tambahan_harga]`;
+                    }
 
-                itemKelompok.querySelector('.input-wajib').name =
-                    `kustomisasi[${indexKelompok}][wajib_dipilih]`;
+                    // Bahan Terkait
+                    const bahanRows = itemOpsi.querySelectorAll('.baris-bahan-opsi');
+                    bahanRows.forEach((rowBahan, bIndex) => {
+                        const selectBahan = rowBahan.querySelector('.input-bahan-id');
+                        if (selectBahan) {
+                            selectBahan.name = `grup_opsi[${gIndex}][opsi][${oIndex}][bahan][${bIndex}][id_bahan]`;
+                        }
 
-                itemKelompok.querySelectorAll('.pilihan-kustomisasi').forEach(function(itemPilihan, indexPilihan) {
-
-                    itemPilihan.querySelector('.input-nama-pilihan').name =
-                        `kustomisasi[${indexKelompok}][pilihan][${indexPilihan}][nama_pilihan]`;
-
-                    itemPilihan.querySelector('.input-harga-pilihan').name =
-                        `kustomisasi[${indexKelompok}][pilihan][${indexPilihan}][harga_tambahan]`;
-
+                        const inputFaktor = rowBahan.querySelector('.input-faktor-pengali');
+                        if (inputFaktor) {
+                            inputFaktor.name = `grup_opsi[${gIndex}][opsi][${oIndex}][bahan][${bIndex}][faktor_pengali]`;
+                        }
+                    });
                 });
 
+                // Jika belum ada radio yang checked di grup ini, check yang pertama
+                if (!hasCheckedDefault && opsiItems.length > 0) {
+                    const firstRadio = opsiItems[0].querySelector('.input-default-radio');
+                    if (firstRadio) firstRadio.checked = true;
+                }
             });
         }
 
-        function perbaruiTampilanKosong() {
-            const container = document.getElementById('containerKustomisasi');
-            const pesan = document.getElementById('pesanKustomisasiKosong');
+        function perbaruiTampilanOpsiKosong() {
+            const container = document.getElementById('containerGrupOpsi');
+            const pesan = document.getElementById('pesanOpsiKosong');
 
-            pesan.style.display =
-                container.querySelectorAll('.kelompok-kustomisasi').length === 0
-                    ? 'block'
-                    : 'none';
+            if (container && pesan) {
+                pesan.style.display = container.querySelectorAll('.grup-opsi-card').length === 0 ? 'block' : 'none';
+            }
         }
 
         // ======================================
@@ -796,25 +913,24 @@ $daftarKustomisasiForm = $dataKustomisasiAktif ?? [];
         // ======================================
 
         document.addEventListener('DOMContentLoaded', function() {
-
-            // Tampilkan data kustomisasi yang sudah tersimpan.
-            if (Array.isArray(dataKustomisasiAwal)) {
-                dataKustomisasiAwal.forEach(function(kelompok) {
-                    tambahKelompokKustomisasi(kelompok);
+            // Tampilkan data opsi varian yang sudah tersimpan
+            if (Array.isArray(dataOpsiVarianAwal) && dataOpsiVarianAwal.length > 0) {
+                dataOpsiVarianAwal.forEach(function(grup) {
+                    tambahGrupOpsi(grup);
                 });
             }
 
-            perbaruiNamaInputKustomisasi();
-            perbaruiTampilanKosong();
+            perbaruiNamaInputOpsi();
+            perbaruiTampilanOpsiKosong();
             updatePreview();
 
-            // Pastikan nama input selalu sesuai setelah form disubmit.
+            // Pastikan penamaan input ter-sinkronisasi sebelum submit form
             const form = document.querySelector('form');
-
-            form.addEventListener('submit', function() {
-                perbaruiNamaInputKustomisasi();
-            });
-
+            if (form) {
+                form.addEventListener('submit', function() {
+                    perbaruiNamaInputOpsi();
+                });
+            }
         });
     </script>
 

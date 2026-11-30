@@ -83,6 +83,18 @@ class MenuController
 
         $dataResepAktif = [];
         $dataKustomisasiAktif = [];
+        $dataOpsiVarianAktif = [];
+        $dataMenuAddonIds = [];
+
+        // Ambil daftar master add-on aktif untuk checklist pemetaan
+        $stmtAddon = $this->pdo->query("
+            SELECT a.id_addon, a.nama_addon, a.harga, a.id_bahan, a.jumlah_pemakaian, b.nama_bahan, b.satuan
+            FROM addon a
+            LEFT JOIN bahan_baku b ON a.id_bahan = b.id_bahan
+            WHERE LOWER(a.status) = 'aktif'
+            ORDER BY a.nama_addon ASC
+        ");
+        $daftarMasterAddon = $stmtAddon->fetchAll(PDO::FETCH_ASSOC);
 
         // Ambil data produk saat mode edit.
         if ($isEdit) {
@@ -109,7 +121,13 @@ class MenuController
             $stmtResep->execute([':id_menu' => $id]);
             $dataResepAktif = $stmtResep->fetchAll(PDO::FETCH_ASSOC);
 
-            // Ambil kelompok kustomisasi dan pilihan produk.
+            // Ambil opsi varian baru beserta bahan terikat
+            $dataOpsiVarianAktif = $this->menuModel->getOpsiVarianByMenu($id);
+
+            // Ambil mapping add-on aktif
+            $dataMenuAddonIds = $this->menuModel->getMenuAddonIds($id);
+
+            // Ambil kelompok kustomisasi dan pilihan produk lama (kompatibilitas)
             $dataKustomisasiAktif = $this->menuModel
                 ->getKustomisasiByMenu($id, false);
 
@@ -219,116 +237,100 @@ class MenuController
                     }
                 }
 
-                // 3. Simpan kustomisasi jika form mengirim bagian kustomisasi.
-                //
-                // Form nantinya perlu memiliki input hidden:
-                // name="kustomisasi_dikirim" value="1"
-                //
-                // Jika bagian ini tidak dikirim, kustomisasi lama dipertahankan.
+                // 3. Simpan Opsi Varian & Bahan Terikat
+                // Hapus opsi lama menu ini (ON DELETE CASCADE otomatis membersihkan menu_opsi_bahan)
+                $stmtHapusOpsi = $this->pdo->prepare("DELETE FROM menu_opsi WHERE id_menu = :id_menu");
+                $stmtHapusOpsi->execute([':id_menu' => $idMenu]);
 
-                if (isset($_POST['kustomisasi_dikirim'])) {
-
-                    // Hapus kelompok lama. Pilihan di dalamnya ikut terhapus.
-                    $stmtHapusKustomisasi = $this->pdo->prepare("
-                        DELETE FROM opsi_kustomisasi
-                        WHERE id_menu = :id_menu
+                if (isset($_POST['grup_opsi']) && is_array($_POST['grup_opsi'])) {
+                    $stmtInsertOpsi = $this->pdo->prepare("
+                        INSERT INTO menu_opsi (id_menu, grup_opsi, nama_opsi, tambahan_harga, is_default)
+                        VALUES (:id_menu, :grup_opsi, :nama_opsi, :tambahan_harga, :is_default)
+                        RETURNING id_opsi
                     ");
 
-                    $stmtHapusKustomisasi->execute([
-                        ':id_menu' => $idMenu,
-                    ]);
+                    $stmtInsertOpsiBahan = $this->pdo->prepare("
+                        INSERT INTO menu_opsi_bahan (id_opsi, id_bahan, faktor_pengali)
+                        VALUES (:id_opsi, :id_bahan, :faktor_pengali)
+                        ON CONFLICT (id_opsi, id_bahan) DO UPDATE SET faktor_pengali = EXCLUDED.faktor_pengali
+                    ");
 
-                    $daftarKustomisasi = $_POST['kustomisasi'] ?? [];
+                    foreach ($_POST['grup_opsi'] as $gIndex => $grup) {
+                        $namaGrup = trim((string) ($grup['nama_grup'] ?? ''));
+                        if ($namaGrup === '') {
+                            continue;
+                        }
 
-                    if (is_array($daftarKustomisasi)) {
+                        $daftarOpsi = $grup['opsi'] ?? [];
+                        if (!is_array($daftarOpsi)) {
+                            continue;
+                        }
 
-                        foreach ($daftarKustomisasi as $kelompok) {
+                        $defaultIndex = isset($grup['default_opsi']) ? (int) $grup['default_opsi'] : -1;
 
-                            $namaOpsi = trim(
-                                $kelompok['nama_opsi'] ?? ''
-                            );
-
-                            // Lewati kelompok kosong.
+                        foreach ($daftarOpsi as $oIndex => $opsi) {
+                            $namaOpsi = trim((string) ($opsi['nama_opsi'] ?? ''));
                             if ($namaOpsi === '') {
                                 continue;
                             }
 
-                            $tipePilihan = $kelompok['tipe_pilihan'] ?? 'single';
+                            $tambahanHarga = max(0, (float) ($opsi['tambahan_harga'] ?? 0));
+                            $isDefault = ($defaultIndex === (int) $oIndex) || !empty($opsi['is_default']);
 
-                            if (!in_array(
-                                $tipePilihan,
-                                ['single', 'multiple'],
-                                true
-                            )) {
-                                throw new RuntimeException(
-                                    'Tipe pilihan kustomisasi tidak valid.'
-                                );
-                            }
+                            $stmtInsertOpsi->execute([
+                                ':id_menu' => $idMenu,
+                                ':grup_opsi' => $namaGrup,
+                                ':nama_opsi' => $namaOpsi,
+                                ':tambahan_harga' => $tambahanHarga,
+                                ':is_default' => $isDefault ? 'true' : 'false',
+                            ]);
 
-                            // Simpan kelompok kustomisasi.
-                            $idOpsi = $this->menuModel
-                                ->simpanKelompokKustomisasi([
-                                    'id_menu' => $idMenu,
-                                    'nama_opsi' => $namaOpsi,
-                                    'tipe_pilihan' => $tipePilihan,
-                                    'wajib_dipilih' => $kelompok['wajib_dipilih'] ?? false,
-                                    'urutan' => (int) ($kelompok['urutan'] ?? 0),
-                                    'status' => $kelompok['status'] ?? true,
-                                ]);
+                            $idOpsiBaru = (int) $stmtInsertOpsi->fetchColumn();
 
-                            if (!$idOpsi) {
-                                throw new RuntimeException(
-                                    'Gagal menyimpan kelompok ' . $namaOpsi
-                                );
-                            }
+                            $daftarBahan = $opsi['bahan'] ?? [];
+                            if (is_array($daftarBahan)) {
+                                foreach ($daftarBahan as $b) {
+                                    $idBahan = (int) ($b['id_bahan'] ?? 0);
+                                    $faktor = isset($b['faktor_pengali']) && $b['faktor_pengali'] !== ''
+                                        ? (float) $b['faktor_pengali']
+                                        : 1.00;
 
-                            // Simpan pilihan dalam kelompok.
-                            $daftarPilihan = $kelompok['pilihan'] ?? [];
-
-                            if (!is_array($daftarPilihan)) {
-                                continue;
-                            }
-
-                            foreach ($daftarPilihan as $pilihan) {
-
-                                $namaPilihan = trim(
-                                    $pilihan['nama_pilihan'] ?? ''
-                                );
-
-                                if ($namaPilihan === '') {
-                                    continue;
-                                }
-
-                                $hargaTambahan = (float) (
-                                    $pilihan['harga_tambahan'] ?? 0
-                                );
-
-                                if ($hargaTambahan < 0) {
-                                    throw new RuntimeException(
-                                        'Harga tambahan tidak boleh negatif.'
-                                    );
-                                }
-
-                                $idDetail = $this->menuModel
-                                    ->simpanPilihanKustomisasi([
-                                        'id_opsi' => (int) $idOpsi,
-                                        'nama_pilihan' => $namaPilihan,
-                                        'harga_tambahan' => $hargaTambahan,
-                                        'urutan' => (int) ($pilihan['urutan'] ?? 0),
-                                        'status' => $pilihan['status'] ?? true,
-                                    ]);
-
-                                if (!$idDetail) {
-                                    throw new RuntimeException(
-                                        'Gagal menyimpan pilihan ' . $namaPilihan
-                                    );
+                                    if ($idBahan > 0) {
+                                        $stmtInsertOpsiBahan->execute([
+                                            ':id_opsi' => $idOpsiBaru,
+                                            ':id_bahan' => $idBahan,
+                                            ':faktor_pengali' => $faktor,
+                                        ]);
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 4. Semua penyimpanan berhasil.
+                // 4. Simpan Pemetaan Master Add-On Menu
+                $stmtHapusMenuAddon = $this->pdo->prepare("DELETE FROM menu_addon WHERE id_menu = :id_menu");
+                $stmtHapusMenuAddon->execute([':id_menu' => $idMenu]);
+
+                if (isset($_POST['menu_addon']) && is_array($_POST['menu_addon'])) {
+                    $stmtInsertMenuAddon = $this->pdo->prepare("
+                        INSERT INTO menu_addon (id_menu, id_addon)
+                        VALUES (:id_menu, :id_addon)
+                        ON CONFLICT DO NOTHING
+                    ");
+
+                    foreach ($_POST['menu_addon'] as $idAddon) {
+                        $idAddon = (int) $idAddon;
+                        if ($idAddon > 0) {
+                            $stmtInsertMenuAddon->execute([
+                                ':id_menu' => $idMenu,
+                                ':id_addon' => $idAddon,
+                            ]);
+                        }
+                    }
+                }
+
+                // 5. Semua penyimpanan berhasil.
                 $this->pdo->commit();
 
                 $pesan = $isEdit

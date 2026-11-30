@@ -121,7 +121,12 @@ $kembalian    = (float) ($transaksi['kembalian'] ?? 0);
               <?php else: ?>
                 <?php foreach ($itemsPesanan as $item): ?>
                   <tr>
-                    <td class="p-3 pl-6 font-bold text-brand-navy"><?= htmlspecialchars($item['nama'] ?? $item['nama_menu']) ?></td>
+                    <td class="p-3 pl-6">
+                      <div class="font-bold text-brand-navy"><?= htmlspecialchars($item['nama'] ?? $item['nama_menu']) ?></div>
+                      <?php if (!empty($item['catatan_item'])): ?>
+                        <div class="text-[11px] text-slate-500 font-normal mt-0.5"><?= htmlspecialchars($item['catatan_item']) ?></div>
+                      <?php endif; ?>
+                    </td>
                     <td class="p-3 text-slate-500"><?= htmlspecialchars($item['kategori'] ?? 'Menu') ?></td>
                     <td class="p-3 text-center"><?= (int) $item['qty'] ?></td>
                     <td class="p-3 text-right">Rp <?= number_format((float) $item['harga_satuan'], 0, ',', '.') ?></td>
@@ -245,11 +250,16 @@ $kembalian    = (float) ($transaksi['kembalian'] ?? 0);
           </div>
         </div>
 
-        <div class="space-y-1.5 border-b border-dashed border-slate-300 pb-2 text-[11px]">
+        <div class="space-y-2 border-b border-dashed border-slate-300 pb-2 text-[11px]">
           <?php foreach ($itemsPesanan as $it): ?>
-            <div class="flex justify-between items-center">
-              <span><?= htmlspecialchars($it['nama'] ?? $it['nama_menu']) ?> x<?= (int) $it['qty'] ?></span>
-              <span class="font-bold">Rp <?= number_format((float) $it['subtotal'], 0, ',', '.') ?></span>
+            <div>
+              <div class="flex justify-between items-center">
+                <span><?= htmlspecialchars($it['nama'] ?? $it['nama_menu']) ?> x<?= (int) $it['qty'] ?></span>
+                <span class="font-bold">Rp <?= number_format((float) $it['subtotal'], 0, ',', '.') ?></span>
+              </div>
+              <?php if (!empty($it['catatan_item'])): ?>
+                <div class="text-[10px] text-slate-500 italic pl-2"><?= htmlspecialchars($it['catatan_item']) ?></div>
+              <?php endif; ?>
             </div>
           <?php endforeach; ?>
         </div>

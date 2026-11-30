@@ -633,4 +633,195 @@ class MenuModel
             return false;
         }
     }
+
+    // =====================================================
+    // FITUR BARU: MENU_OPSI, MENU_OPSI_BAHAN & MENU_ADDON
+    // =====================================================
+
+    /**
+     * Mengambil seluruh grup opsi dan pilihan beserta bahan terikat untuk 1 menu.
+     */
+    public function getOpsiVarianByMenu(int $idMenu): array
+    {
+        $sql = "
+            SELECT
+                mo.id_opsi,
+                mo.id_menu,
+                mo.grup_opsi,
+                mo.nama_opsi,
+                mo.tambahan_harga,
+                mo.is_default,
+                mob.id_opsi_bahan,
+                mob.id_bahan,
+                mob.faktor_pengali,
+                bb.nama_bahan,
+                bb.satuan
+            FROM menu_opsi mo
+            LEFT JOIN menu_opsi_bahan mob ON mo.id_opsi = mob.id_opsi
+            LEFT JOIN bahan_baku bb ON mob.id_bahan = bb.id_bahan
+            WHERE mo.id_menu = :id_menu
+            ORDER BY mo.grup_opsi ASC, mo.id_opsi ASC, mob.id_opsi_bahan ASC
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':id_menu' => $idMenu]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $grupMap = [];
+
+        foreach ($rows as $r) {
+            $grup = $r['grup_opsi'];
+            $idOpsi = (int) $r['id_opsi'];
+
+            if (!isset($grupMap[$grup])) {
+                $grupMap[$grup] = [
+                    'grup_opsi' => $grup,
+                    'opsi' => [],
+                ];
+            }
+
+            if (!isset($grupMap[$grup]['opsi'][$idOpsi])) {
+                $grupMap[$grup]['opsi'][$idOpsi] = [
+                    'id_opsi' => $idOpsi,
+                    'nama_opsi' => $r['nama_opsi'],
+                    'tambahan_harga' => (float) $r['tambahan_harga'],
+                    'is_default' => filter_var($r['is_default'], FILTER_VALIDATE_BOOLEAN),
+                    'bahan' => [],
+                ];
+            }
+
+            if ($r['id_bahan'] !== null) {
+                $grupMap[$grup]['opsi'][$idOpsi]['bahan'][] = [
+                    'id_opsi_bahan' => (int) $r['id_opsi_bahan'],
+                    'id_bahan' => (int) $r['id_bahan'],
+                    'nama_bahan' => $r['nama_bahan'],
+                    'satuan' => $r['satuan'],
+                    'faktor_pengali' => (float) $r['faktor_pengali'],
+                ];
+            }
+        }
+
+        $hasil = [];
+        foreach ($grupMap as $grupData) {
+            $grupData['opsi'] = array_values($grupData['opsi']);
+            $hasil[] = $grupData;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Mengambil ID master add-on yang diaktifkan pada menu tertentu.
+     */
+    public function getMenuAddonIds(int $idMenu): array
+    {
+        $sql = "SELECT id_addon FROM menu_addon WHERE id_menu = :id_menu";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':id_menu' => $idMenu]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Mengambil konfigurasi opsi seluruh menu untuk POS kasir.
+     */
+    public function getAllOpsiForPOS(): array
+    {
+        $sql = "
+            SELECT
+                mo.id_opsi,
+                mo.id_menu,
+                mo.grup_opsi,
+                mo.nama_opsi,
+                mo.tambahan_harga,
+                mo.is_default
+            FROM menu_opsi mo
+            ORDER BY mo.id_menu ASC, mo.grup_opsi ASC, mo.id_opsi ASC
+        ";
+        $stmt = $this->pdo->query($sql);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $result = [];
+        foreach ($rows as $r) {
+            $idMenu = (int) $r['id_menu'];
+            $grup = $r['grup_opsi'];
+
+            if (!isset($result[$idMenu])) {
+                $result[$idMenu] = [];
+            }
+            if (!isset($result[$idMenu][$grup])) {
+                $result[$idMenu][$grup] = [
+                    'grup_opsi' => $grup,
+                    'opsi' => []
+                ];
+            }
+
+            $result[$idMenu][$grup]['opsi'][] = [
+                'id_opsi' => (int) $r['id_opsi'],
+                'nama_opsi' => $r['nama_opsi'],
+                'tambahan_harga' => (float) $r['tambahan_harga'],
+                'is_default' => filter_var($r['is_default'], FILTER_VALIDATE_BOOLEAN)
+            ];
+        }
+
+        $final = [];
+        foreach ($result as $mId => $grups) {
+            $final[$mId] = array_values($grups);
+        }
+
+        return $final;
+    }
+
+    /**
+     * Mengambil seluruh add-on aktif yang dipetakan ke menu untuk POS kasir.
+     */
+    public function getAllAddonsForPOS(): array
+    {
+        $sql = "
+            SELECT
+                ma.id_menu,
+                a.id_addon,
+                a.nama_addon,
+                a.harga,
+                a.id_bahan,
+                a.jumlah_pemakaian,
+                b.nama_bahan,
+                b.satuan,
+                b.stok_bahan,
+                CASE
+                    WHEN a.id_bahan IS NULL OR a.jumlah_pemakaian <= 0 THEN TRUE
+                    WHEN b.stok_bahan IS NOT NULL AND b.stok_bahan >= a.jumlah_pemakaian THEN TRUE
+                    ELSE FALSE
+                END AS stok_cukup
+            FROM menu_addon ma
+            JOIN addon a ON ma.id_addon = a.id_addon
+            LEFT JOIN bahan_baku b ON a.id_bahan = b.id_bahan
+            WHERE LOWER(a.status) = 'aktif'
+            ORDER BY ma.id_menu ASC, a.nama_addon ASC
+        ";
+
+        $stmt = $this->pdo->query($sql);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $result = [];
+        foreach ($rows as $r) {
+            $idMenu = (int) $r['id_menu'];
+            if (!isset($result[$idMenu])) {
+                $result[$idMenu] = [];
+            }
+
+            $result[$idMenu][] = [
+                'id_addon' => (int) $r['id_addon'],
+                'nama_addon' => $r['nama_addon'],
+                'harga' => (float) $r['harga'],
+                'id_bahan' => $r['id_bahan'] ? (int) $r['id_bahan'] : null,
+                'jumlah_pemakaian' => (float) $r['jumlah_pemakaian'],
+                'nama_bahan' => $r['nama_bahan'],
+                'satuan' => $r['satuan'],
+                'stok_bahan' => $r['stok_bahan'] !== null ? (float) $r['stok_bahan'] : null,
+                'stok_cukup' => filter_var($r['stok_cukup'], FILTER_VALIDATE_BOOLEAN)
+            ];
+        }
+
+        return $result;
+    }
 }

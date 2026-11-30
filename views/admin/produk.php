@@ -41,10 +41,16 @@
         <h2 class="text-3xl font-extrabold text-slate-900">Produk</h2>
         <p class="text-sm text-slate-500 mt-1">Kelola menu Warkop Kolega &bull; <?= (int) $totalAktif ?> produk aktif</p>
       </div>
-      <a href="index.php?controller=menu&action=tambah" 
-         class="bg-brand-navy hover:bg-brand-lightNavy text-white px-6 py-3.5 rounded-xl font-bold text-base shadow transition flex items-center space-x-2 no-underline cursor-pointer">
-        <span>+ Tambah Produk</span>
-      </a>
+      <div class="flex items-center space-x-3">
+        <a href="index.php?controller=addon&action=index" 
+           class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3.5 rounded-xl font-bold text-sm transition flex items-center space-x-2 no-underline cursor-pointer border border-slate-200">
+          <span>✨ Kelola Master Add-On</span>
+        </a>
+        <a href="index.php?controller=menu&action=tambah" 
+           class="bg-brand-navy hover:bg-brand-lightNavy text-white px-6 py-3.5 rounded-xl font-bold text-base shadow transition flex items-center space-x-2 no-underline cursor-pointer">
+          <span>+ Tambah Produk</span>
+        </a>
+      </div>
     </header>
 
     <!-- Notifikasi Flash Sukses / Error -->

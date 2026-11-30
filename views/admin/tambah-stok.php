@@ -53,7 +53,9 @@
     <!-- Notifikasi Error Jika Ada -->
     <?php if (!empty($pesanError)): ?>
       <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold text-sm flex items-center space-x-3">
-        <span>⚠️</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-exclamation-point preview-icon">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+        </svg>
         <span><?= htmlspecialchars($pesanError) ?></span>
       </div>
     <?php endif; ?>
@@ -63,7 +65,9 @@
       <!-- Kolom Kiri: Form Input Data Bahan Baru -->
       <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
         <h3 class="font-bold text-slate-900 text-lg border-b border-slate-100 pb-4 mb-6 flex items-center space-x-2">
-          <span>📦</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-box preview-icon">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+          </svg>
           <span>Informasi Bahan / Item Baru</span>
         </h3>
         

@@ -112,6 +112,16 @@ $curAction     = strtolower($_GET['action'] ?? '');
                     <span>Produk</span>
                 </a>
 
+                <a href="index.php?controller=addon&action=index"
+                   class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'addon') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2v20M2 12h20M12 2a10 10 0 0 1 10 10M2 12A10 10 0 0 1 12 2"/>
+                    </svg>
+                    <span>Master Add-On</span>
+                </a>
+
                 <a href="index.php?controller=stok_bahan&action=index"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'stok_bahan') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
                     <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23"

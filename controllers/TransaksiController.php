@@ -59,6 +59,8 @@ class TransaksiController
 
         $daftarMenu = $this->menuModel->getAll();
         $daftarKategori = $this->menuModel->getKategoriAktif();
+        $mapOpsiMenu = $this->menuModel->getAllOpsiForPOS();
+        $mapAddonMenu = $this->menuModel->getAllAddonsForPOS();
 
         $pesanSukses = get_flash('success');
         $pesanError = get_flash('error');
@@ -135,8 +137,6 @@ class TransaksiController
         }
 
         $itemsBersih = [];
-        $subtotalServer = 0;
-        $totalItemServer = 0;
 
         foreach ($itemsRaw as $item) {
             $idMenu = (int) ($item['id_menu'] ?? $item['id'] ?? 0);
@@ -148,39 +148,34 @@ class TransaksiController
                 exit;
             }
 
-            $menu = $this->menuModel->getMenuById($idMenu);
-
-            if (
-                !$menu ||
-                !in_array(
-                    strtolower(trim((string) ($menu['status'] ?? ''))),
-                    ['aktif', 'tersedia'],
-                    true
-                )
-            ) {
-                set_flash(
-                    'error',
-                    'Salah satu menu tidak tersedia. Silakan periksa keranjang.'
-                );
-
-                header('Location: index.php?controller=transaksi&action=pos');
-                exit;
+            $opsiIds = [];
+            if (!empty($item['opsi_ids']) && is_array($item['opsi_ids'])) {
+                $opsiIds = array_map('intval', $item['opsi_ids']);
+            } elseif (!empty($item['opsi']) && is_array($item['opsi'])) {
+                foreach ($item['opsi'] as $o) {
+                    $oId = (int) (is_array($o) ? ($o['id_opsi'] ?? 0) : $o);
+                    if ($oId > 0) $opsiIds[] = $oId;
+                }
             }
 
-            $harga = (float) $menu['harga'];
-            $subtotalItem = $harga * $qty;
+            $addonIds = [];
+            if (!empty($item['addon_ids']) && is_array($item['addon_ids'])) {
+                $addonIds = array_map('intval', $item['addon_ids']);
+            } elseif (!empty($item['addon']) && is_array($item['addon'])) {
+                foreach ($item['addon'] as $a) {
+                    $aId = (int) (is_array($a) ? ($a['id_addon'] ?? 0) : $a);
+                    if ($aId > 0) $addonIds[] = $aId;
+                }
+            }
 
-            $subtotalServer += $subtotalItem;
-            $totalItemServer += $qty;
+            $catatanItem = !empty($item['catatan']) ? trim((string) $item['catatan']) : null;
 
             $itemsBersih[] = [
                 'id_menu' => $idMenu,
                 'jumlah' => $qty,
-                'harga_satuan' => $harga,
-                'subtotal' => $subtotalItem,
-                'catatan_item' => !empty($item['catatan'])
-                    ? trim((string) $item['catatan'])
-                    : null,
+                'opsi_ids' => $opsiIds,
+                'addon_ids' => $addonIds,
+                'catatan' => $catatanItem,
             ];
         }
 
@@ -193,25 +188,7 @@ class TransaksiController
             : 'tunai';
 
         $diskon = max(0, (float) ($_POST['diskon'] ?? 0));
-        $diskon = min($diskon, $subtotalServer);
-
-        $total = max(0, $subtotalServer - $diskon);
-
-        $nominalBayar = $metodeBayar === 'qris'
-            ? $total
-            : max(0, (float) ($_POST['nominal_bayar'] ?? 0));
-
-        if ($metodeBayar === 'tunai' && $nominalBayar < $total) {
-            set_flash(
-                'error',
-                'Uang yang diterima kurang dari total tagihan pesanan!'
-            );
-
-            header('Location: index.php?controller=transaksi&action=pos');
-            exit;
-        }
-
-        $kembalian = max(0, $nominalBayar - $total);
+        $nominalBayar = max(0, (float) ($_POST['nominal_bayar'] ?? 0));
 
         $dataTransaksi = [
             'id_user' => $idUser,
@@ -219,13 +196,9 @@ class TransaksiController
             'nama_customer' => !empty($_POST['nama_customer'])
                 ? trim((string) $_POST['nama_customer'])
                 : null,
-            'total_item' => $totalItemServer,
-            'subtotal' => $subtotalServer,
             'diskon' => $diskon,
-            'total' => $total,
             'metode_pembayaran' => $metodeBayar,
             'nominal_bayar' => $nominalBayar,
-            'kembalian' => $kembalian,
             'catatan_transaksi' => !empty($_POST['catatan_transaksi'])
                 ? trim((string) $_POST['catatan_transaksi'])
                 : null,

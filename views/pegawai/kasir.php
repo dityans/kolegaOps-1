@@ -305,6 +305,72 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
     </form>
 
+    <!-- MODAL KUSTOMISASI PESANAN (OPSI, ADD-ON & CATATAN) -->
+    <div id="modalKustomisasi" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+      <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in duration-200">
+        
+        <!-- Modal Header -->
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+          <div>
+            <span id="modalMenuKategori" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kategori</span>
+            <h3 id="modalMenuNama" class="font-extrabold text-slate-900 text-lg leading-tight">Nama Menu</h3>
+            <p id="modalMenuHarga" class="text-xs font-bold text-brand-navy mt-0.5">Rp 0</p>
+          </div>
+          <button type="button" onclick="tutupModalKustomisasi()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold cursor-pointer p-1">&times;</button>
+        </div>
+
+        <!-- Modal Body (Scrollable) -->
+        <div class="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
+          <!-- Info Menu Standar jika tidak ada opsi & addon -->
+          <div id="modalInfoStandar" class="hidden p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs">
+            ☕ <strong>Menu Standar:</strong> Menu ini tidak memiliki pilihan varian atau add-on. Anda dapat menambahkan catatan khusus bila diperlukan.
+          </div>
+
+          <!-- Container Opsi Dropdown -->
+          <div id="modalOpsiContainer" class="space-y-4"></div>
+
+          <!-- Container Add-On Checklist -->
+          <div id="modalAddonContainer" class="space-y-3"></div>
+
+          <!-- Catatan Item -->
+          <div>
+            <label for="modalCatatanItem" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              📝 Catatan Khusus Item (Opsional)
+            </label>
+            <textarea id="modalCatatanItem" rows="2" placeholder="Contoh: Jangan terlalu manis, es batu dipisah, ekstra panas..."
+                      class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy"></textarea>
+          </div>
+
+          <!-- Qty Selector -->
+          <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+            <span class="text-xs font-bold text-slate-700">Jumlah Pesanan</span>
+            <div class="flex items-center space-x-3">
+              <button type="button" onclick="ubahModalQty(-1)" class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base flex items-center justify-center cursor-pointer transition">-</button>
+              <span id="modalQtyDisplay" class="font-extrabold text-base text-slate-900 w-6 text-center">1</span>
+              <button type="button" onclick="ubahModalQty(1)" class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base flex items-center justify-center cursor-pointer transition">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Subtotal</p>
+            <p id="modalSubtotalLive" class="text-lg font-extrabold text-brand-navy">Rp 0</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button type="button" onclick="tutupModalKustomisasi()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-white transition cursor-pointer">
+              Batal
+            </button>
+            <button type="button" onclick="konfirmasiTambahKeranjang()" class="px-5 py-2.5 rounded-xl bg-brand-navy hover:bg-brand-lightNavy text-white font-bold text-xs shadow transition cursor-pointer flex items-center gap-1.5">
+              <span>+ Masukkan Keranjang</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
   </main>
 
   <script>
@@ -315,12 +381,31 @@ $shiftBerjalan = !empty($shiftBerjalan);
         JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
     ) ?>;
 
+    const mapOpsiMenu = <?= json_encode(
+        $mapOpsiMenu ?? [],
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+    ) ?>;
+
+    const mapAddonMenu = <?= json_encode(
+        $mapAddonMenu ?? [],
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+    ) ?>;
+
     let cart = [];
     let currentCategory = 'Semua';
     let paymentMethod = 'Cash';
 
+    let modalActiveItem = null;
+    let modalQty = 1;
+
     function formatRupiah(num) {
       return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+    }
+
+    function escapeHtml(text) {
+      return String(text || '').replace(/[&<>"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+      });
     }
 
     function renderMenu() {
@@ -360,21 +445,32 @@ $shiftBerjalan = !empty($shiftBerjalan);
         const itemKat = item.kategori || 'Umum';
         const itemHarga = parseFloat(item.harga) || 0;
 
+        const opsiGrup = mapOpsiMenu[itemId] || [];
+        const addonList = mapAddonMenu[itemId] || [];
+        const hasKustomisasi = opsiGrup.length > 0 || addonList.length > 0;
+
         const card = document.createElement('div');
 
         card.className =
-          "bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-brand-navy hover:shadow-md transition cursor-pointer";
+          "bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-brand-navy hover:shadow-md transition cursor-pointer relative";
 
-        card.onclick = () => tambahKeKeranjang(itemId);
+        card.onclick = () => bukaModalKustomisasi(itemId);
 
         card.innerHTML = `
           <div>
-            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">
-              ${itemKat}
-            </span>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+                ${escapeHtml(itemKat)}
+              </span>
+              ${hasKustomisasi ? `
+                <span class="bg-blue-50 text-brand-navy border border-blue-200 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                  Varian/Add-on
+                </span>
+              ` : ''}
+            </div>
 
             <h4 class="font-bold text-slate-900 text-sm mt-1 leading-snug">
-              ${itemNama}
+              ${escapeHtml(itemNama)}
             </h4>
           </div>
 
@@ -385,8 +481,8 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
             <button
               type="button"
-              onclick="event.stopPropagation(); tambahKeKeranjang(${itemId})"
-              class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-brand-navy hover:text-white flex items-center justify-center text-sm font-bold">
+              onclick="event.stopPropagation(); bukaModalKustomisasi(${itemId})"
+              class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-brand-navy hover:text-white flex items-center justify-center text-sm font-bold transition">
               ＋
             </button>
           </div>
@@ -417,7 +513,11 @@ $shiftBerjalan = !empty($shiftBerjalan);
       renderMenu();
     }
 
-    function tambahKeKeranjang(id) {
+    // ======================================
+    // MODAL KUSTOMISASI PESANAN
+    // ======================================
+
+    function bukaModalKustomisasi(id) {
       if (!shiftBerjalan) return;
 
       const item = menuData.find(
@@ -426,35 +526,256 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
       if (!item) return;
 
+      modalActiveItem = item;
+      modalQty = 1;
+
       const itemId = parseInt(item.id || item.id_menu, 10);
-      const exist = cart.find(c => c.id === itemId);
+      const opsiGrup = mapOpsiMenu[itemId] || [];
+      const addonList = mapAddonMenu[itemId] || [];
+
+      document.getElementById('modalMenuKategori').innerText = item.kategori || 'Menu';
+      document.getElementById('modalMenuNama').innerText = item.nama || item.nama_menu;
+      document.getElementById('modalMenuHarga').innerText = formatRupiah(parseFloat(item.harga) || 0) + ' / porsi dasar';
+      document.getElementById('modalCatatanItem').value = '';
+      document.getElementById('modalQtyDisplay').innerText = '1';
+
+      const infoStandar = document.getElementById('modalInfoStandar');
+      if (opsiGrup.length === 0 && addonList.length === 0) {
+        infoStandar.classList.remove('hidden');
+      } else {
+        infoStandar.classList.add('hidden');
+      }
+
+      // 1. Render Dropdown Grup Opsi
+      const opsiContainer = document.getElementById('modalOpsiContainer');
+      opsiContainer.innerHTML = '';
+
+      if (opsiGrup.length > 0) {
+        opsiGrup.forEach((grup) => {
+          const div = document.createElement('div');
+          div.className = 'space-y-1.5';
+
+          const label = document.createElement('label');
+          label.className = 'block text-xs font-bold text-slate-700';
+          label.innerHTML = `<span>${escapeHtml(grup.grup_opsi)}</span> <span class="text-slate-400 font-normal text-[11px]">(Pilih 1)</span>`;
+
+          const select = document.createElement('select');
+          select.className = 'modal-opsi-select w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy';
+          select.setAttribute('data-grup', grup.grup_opsi);
+          select.onchange = hitungModalLive;
+
+          let hasSelected = false;
+          (grup.opsi || []).forEach(opt => {
+            const optEl = document.createElement('option');
+            optEl.value = opt.id_opsi;
+            optEl.setAttribute('data-nama', opt.nama_opsi);
+            optEl.setAttribute('data-harga', opt.tambahan_harga || 0);
+
+            const hargaTeks = Number(opt.tambahan_harga) > 0 ? ` (+${formatRupiah(opt.tambahan_harga)})` : '';
+            optEl.textContent = `${opt.nama_opsi}${hargaTeks}`;
+
+            if (opt.is_default && !hasSelected) {
+              optEl.selected = true;
+              hasSelected = true;
+            }
+
+            select.appendChild(optEl);
+          });
+
+          div.appendChild(label);
+          div.appendChild(select);
+          opsiContainer.appendChild(div);
+        });
+        opsiContainer.classList.remove('hidden');
+      } else {
+        opsiContainer.classList.add('hidden');
+      }
+
+      // 2. Render Checklist Add-On
+      const addonContainer = document.getElementById('modalAddonContainer');
+      addonContainer.innerHTML = '';
+
+      if (addonList.length > 0) {
+        const header = document.createElement('div');
+        header.className = 'flex justify-between items-center mb-1';
+        header.innerHTML = `<span class="text-xs font-bold text-slate-700">Add-On / Topping Tambahan</span><span class="text-[11px] text-slate-400">(Bisa pilih lebih dari 1)</span>`;
+        addonContainer.appendChild(header);
+
+        const listDiv = document.createElement('div');
+        listDiv.className = 'grid grid-cols-1 gap-2';
+
+        addonList.forEach(addon => {
+          const isStokCukup = addon.stok_cukup !== false;
+          const label = document.createElement('label');
+          label.className = `flex items-center justify-between p-3 rounded-xl border transition ${
+            isStokCukup
+              ? 'bg-slate-50 border-slate-200 hover:border-brand-navy cursor-pointer'
+              : 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed'
+          }`;
+
+          const hargaTeks = Number(addon.harga) > 0 ? `+${formatRupiah(addon.harga)}` : 'Gratis';
+          const stokBadge = !isStokCukup
+            ? '<span class="text-[10px] font-bold text-red-500 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full ml-2">Stok Habis</span>'
+            : '';
+
+          label.innerHTML = `
+            <div class="flex items-center space-x-3">
+              <input type="checkbox"
+                     class="modal-addon-checkbox h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                     value="${addon.id_addon}"
+                     data-nama="${escapeHtml(addon.nama_addon)}"
+                     data-harga="${addon.harga || 0}"
+                     ${!isStokCukup ? 'disabled' : ''}
+                     onchange="hitungModalLive()">
+              <span class="text-xs font-bold text-slate-800">${escapeHtml(addon.nama_addon)}</span>
+              ${stokBadge}
+            </div>
+            <span class="text-xs font-extrabold text-brand-navy">${hargaTeks}</span>
+          `;
+
+          listDiv.appendChild(label);
+        });
+
+        addonContainer.appendChild(listDiv);
+        addonContainer.classList.remove('hidden');
+      } else {
+        addonContainer.classList.add('hidden');
+      }
+
+      hitungModalLive();
+
+      const modal = document.getElementById('modalKustomisasi');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function tutupModalKustomisasi() {
+      const modal = document.getElementById('modalKustomisasi');
+      modal.classList.remove('flex');
+      modal.classList.add('hidden');
+      modalActiveItem = null;
+    }
+
+    function ubahModalQty(delta) {
+      modalQty = Math.max(1, modalQty + delta);
+      document.getElementById('modalQtyDisplay').innerText = modalQty;
+      hitungModalLive();
+    }
+
+    function hitungModalLive() {
+      if (!modalActiveItem) return;
+
+      const basePrice = parseFloat(modalActiveItem.harga) || 0;
+      let totalTambahan = 0;
+
+      document.querySelectorAll('.modal-opsi-select').forEach(sel => {
+        const opt = sel.options[sel.selectedIndex];
+        if (opt) {
+          totalTambahan += parseFloat(opt.getAttribute('data-harga')) || 0;
+        }
+      });
+
+      document.querySelectorAll('.modal-addon-checkbox:checked').forEach(cb => {
+        totalTambahan += parseFloat(cb.getAttribute('data-harga')) || 0;
+      });
+
+      const hargaSatuan = basePrice + totalTambahan;
+      const subtotal = hargaSatuan * modalQty;
+
+      document.getElementById('modalSubtotalLive').innerText = formatRupiah(subtotal);
+    }
+
+    function konfirmasiTambahKeranjang() {
+      if (!modalActiveItem) return;
+
+      const itemId = parseInt(modalActiveItem.id || modalActiveItem.id_menu, 10);
+      const basePrice = parseFloat(modalActiveItem.harga) || 0;
+      let totalTambahan = 0;
+
+      const selectedOpsi = [];
+      const opsiIds = [];
+
+      document.querySelectorAll('.modal-opsi-select').forEach(sel => {
+        const opt = sel.options[sel.selectedIndex];
+        if (opt) {
+          const oId = parseInt(opt.value, 10);
+          const oHarga = parseFloat(opt.getAttribute('data-harga')) || 0;
+          const oNama = opt.getAttribute('data-nama') || opt.textContent;
+          const grup = sel.getAttribute('data-grup') || 'Varian';
+
+          totalTambahan += oHarga;
+          opsiIds.push(oId);
+          selectedOpsi.push({
+            id_opsi: oId,
+            grup_opsi: grup,
+            nama_opsi: oNama,
+            tambahan_harga: oHarga
+          });
+        }
+      });
+
+      const selectedAddons = [];
+      const addonIds = [];
+
+      document.querySelectorAll('.modal-addon-checkbox:checked').forEach(cb => {
+        const aId = parseInt(cb.value, 10);
+        const aHarga = parseFloat(cb.getAttribute('data-harga')) || 0;
+        const aNama = cb.getAttribute('data-nama') || '';
+
+        totalTambahan += aHarga;
+        addonIds.push(aId);
+        selectedAddons.push({
+          id_addon: aId,
+          nama_addon: aNama,
+          harga: aHarga
+        });
+      });
+
+      const catatan = document.getElementById('modalCatatanItem').value.trim();
+      const hargaSatuan = basePrice + totalTambahan;
+
+      // Unik identifier per baris keranjang berdasarkan menu + opsi + addon + catatan
+      const sortedOpsiKey = [...opsiIds].sort((a,b) => a - b).join('-');
+      const sortedAddonKey = [...addonIds].sort((a,b) => a - b).join('-');
+      const itemKey = `${itemId}_opsi[${sortedOpsiKey}]_addon[${sortedAddonKey}]_note[${catatan}]`;
+
+      const exist = cart.find(c => c.key === itemKey);
 
       if (exist) {
-        exist.qty += 1;
+        exist.qty += modalQty;
       } else {
         cart.push({
+          key: itemKey,
           id: itemId,
           id_menu: itemId,
-          nama: item.nama || item.nama_menu,
-          kategori: item.kategori || 'Umum',
-          harga: parseFloat(item.harga) || 0,
-          qty: 1
+          nama: modalActiveItem.nama || modalActiveItem.nama_menu,
+          kategori: modalActiveItem.kategori || 'Umum',
+          harga_dasar: basePrice,
+          harga_satuan: hargaSatuan,
+          harga: hargaSatuan,
+          qty: modalQty,
+          opsi: selectedOpsi,
+          opsi_ids: opsiIds,
+          addon: selectedAddons,
+          addon_ids: addonIds,
+          catatan: catatan
         });
       }
 
+      tutupModalKustomisasi();
       renderCart();
     }
 
-    function ubahQty(id, delta) {
+    function ubahCartQty(key, delta) {
       if (!shiftBerjalan) return;
 
-      const item = cart.find(c => c.id === id);
+      const item = cart.find(c => c.key === key);
 
       if (item) {
         item.qty += delta;
 
         if (item.qty <= 0) {
-          cart = cart.filter(c => c.id !== id);
+          cart = cart.filter(c => c.key !== key);
         }
       }
 
@@ -490,29 +811,58 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
       cart.forEach(item => {
         totalItems += item.qty;
-        totalHarga += item.harga * item.qty;
+        totalHarga += item.harga_satuan * item.qty;
 
         const el = document.createElement('div');
-
         el.className =
-          "flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs";
+          "flex justify-between items-start p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs";
+
+        // Ringkasan opsi
+        const opsiRingkasan = (item.opsi || []).map(o => {
+          const hargaTeks = o.tambahan_harga > 0 ? ` (+${formatRupiah(o.tambahan_harga)})` : '';
+          return `${escapeHtml(o.grup_opsi)}: ${escapeHtml(o.nama_opsi)}${hargaTeks}`;
+        }).join(' • ');
+
+        // Ringkasan addon
+        const addonRingkasan = (item.addon || []).map(a => {
+          const hargaTeks = a.harga > 0 ? ` (+${formatRupiah(a.harga)})` : '';
+          return `${escapeHtml(a.nama_addon)}${hargaTeks}`;
+        }).join(', ');
 
         el.innerHTML = `
           <div class="flex-1 pr-2">
-            <p class="font-bold text-slate-800 text-sm">
-              ${item.nama}
+            <p class="font-bold text-slate-800 text-sm leading-snug">
+              ${escapeHtml(item.nama)}
             </p>
 
-            <p class="text-xs text-slate-500 mt-0.5">
-              ${formatRupiah(item.harga)}
+            ${opsiRingkasan ? `
+              <p class="text-[11px] text-slate-600 font-medium mt-0.5">
+                🔸 ${opsiRingkasan}
+              </p>
+            ` : ''}
+
+            ${addonRingkasan ? `
+              <p class="text-[11px] text-blue-600 font-medium mt-0.5">
+                ✨ ${addonRingkasan}
+              </p>
+            ` : ''}
+
+            ${item.catatan ? `
+              <p class="text-[11px] text-amber-700 italic mt-0.5">
+                📝 "${escapeHtml(item.catatan)}"
+              </p>
+            ` : ''}
+
+            <p class="text-[11px] text-slate-400 mt-1">
+              ${formatRupiah(item.harga_satuan)} / porsi
             </p>
           </div>
 
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 shrink-0">
             <button
               type="button"
-              onclick="ubahQty(${item.id}, -1)"
-              class="h-7 w-7 rounded-md bg-white border border-slate-300 font-bold text-slate-600">
+              onclick="ubahCartQty('${item.key}', -1)"
+              class="h-7 w-7 rounded-md bg-white border border-slate-300 font-bold text-slate-600 hover:bg-slate-100 transition">
               -
             </button>
 
@@ -522,13 +872,13 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
             <button
               type="button"
-              onclick="ubahQty(${item.id}, 1)"
-              class="h-7 w-7 rounded-md bg-white border border-slate-300 font-bold text-slate-600">
+              onclick="ubahCartQty('${item.key}', 1)"
+              class="h-7 w-7 rounded-md bg-white border border-slate-300 font-bold text-slate-600 hover:bg-slate-100 transition">
               +
             </button>
 
             <span class="font-extrabold text-sm text-slate-900 ml-2 min-w-[70px] text-right">
-              ${formatRupiah(item.harga * item.qty)}
+              ${formatRupiah(item.harga_satuan * item.qty)}
             </span>
           </div>
         `;
@@ -579,7 +929,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
     function hitungKembalian() {
       const total = cart.reduce(
-        (sum, item) => sum + (item.harga * item.qty),
+        (sum, item) => sum + (item.harga_satuan * item.qty),
         0
       );
 
@@ -601,7 +951,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
         btnBayar.disabled = false;
 
         btnBayar.className =
-          "w-full rounded-xl bg-brand-navy py-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-lightNavy";
+          "w-full rounded-xl bg-brand-navy py-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-lightNavy cursor-pointer";
 
         btnBayar.innerText = `Bayar QRIS · ${formatRupiah(total)}`;
         kembalianText.innerText = 'Rp 0 (Nontunai)';
@@ -617,7 +967,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
         btnBayar.disabled = false;
 
         btnBayar.className =
-          "w-full rounded-xl bg-brand-navy py-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-lightNavy";
+          "w-full rounded-xl bg-brand-navy py-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-lightNavy cursor-pointer";
 
         btnBayar.innerText = `Bayar Cash · ${formatRupiah(total)}`;
         kembalianText.innerText = formatRupiah(kembalian);
@@ -643,7 +993,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
       }
 
       const total = cart.reduce(
-        (sum, item) => sum + (item.harga * item.qty),
+        (sum, item) => sum + (item.harga_satuan * item.qty),
         0
       );
 

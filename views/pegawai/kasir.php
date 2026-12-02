@@ -749,38 +749,57 @@ $shiftBerjalan = !empty($shiftBerjalan);
         ? infoStandar.classList.remove('hidden')
         : infoStandar.classList.add('hidden');
 
-      // Render Opsi Dropdown
+      // Render Opsi Radio Button per Grup
       const opsiContainer = document.getElementById('modalOpsiContainer');
       opsiContainer.innerHTML = '';
 
       if (opsiGrup.length > 0) {
-        opsiGrup.forEach(grup => {
-          const div    = document.createElement('div');
-          div.className = 'space-y-1.5';
+        opsiGrup.forEach((grup, grupIdx) => {
+          const div = document.createElement('div');
+          div.className = 'space-y-2';
 
-          const label   = document.createElement('label');
-          label.className = 'block text-xs font-bold text-slate-700';
-          label.innerHTML = `<span>${escapeHtml(grup.grup_opsi)}</span> <span class="text-slate-400 font-normal text-[11px]">(Pilih 1)</span>`;
+          const header = document.createElement('div');
+          header.className = 'flex justify-between items-center';
+          header.innerHTML = `<span class="text-xs font-bold text-slate-700">${escapeHtml(grup.grup_opsi)}</span><span class="text-[11px] text-slate-400">(Pilih 1)</span>`;
+          div.appendChild(header);
 
-          const select  = document.createElement('select');
-          select.className = 'modal-opsi-select w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy';
-          select.setAttribute('data-grup', grup.grup_opsi);
-          select.onchange = hitungModalLive;
+          const listDiv = document.createElement('div');
+          listDiv.className = 'grid grid-cols-1 gap-2';
 
+          const opts = grup.opsi || [];
+          const hasDefaultInGroup = opts.some(o => Boolean(o.is_default));
           let hasSelected = false;
-          (grup.opsi || []).forEach(opt => {
-            const optEl = document.createElement('option');
-            optEl.value = opt.id_opsi;
-            optEl.setAttribute('data-nama',  opt.nama_opsi);
-            optEl.setAttribute('data-harga', opt.tambahan_harga || 0);
-            const hargaTeks = Number(opt.tambahan_harga) > 0 ? ` (+${formatRupiah(opt.tambahan_harga)})` : '';
-            optEl.textContent = `${opt.nama_opsi}${hargaTeks}`;
-            if (opt.is_default && !hasSelected) { optEl.selected = true; hasSelected = true; }
-            select.appendChild(optEl);
+          const radioName = `opsi_grup_${grupIdx}`;
+
+          opts.forEach((opt, optIdx) => {
+            const isChecked = (opt.is_default && !hasSelected) || (!hasDefaultInGroup && optIdx === 0);
+            if (isChecked) hasSelected = true;
+
+            const tambahanHarga = Number(opt.tambahan_harga) || 0;
+            const hargaTeks = tambahanHarga > 0 ? `+ ${formatRupiah(tambahanHarga)}` : 'Gratis';
+
+            const label = document.createElement('label');
+            label.className = 'flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 hover:border-brand-navy has-[:checked]:bg-blue-50/60 has-[:checked]:border-brand-navy cursor-pointer transition';
+
+            label.innerHTML = `
+              <div class="flex items-center space-x-3">
+                <input type="radio"
+                       name="${radioName}"
+                       class="modal-opsi-radio h-4 w-4 border-slate-300 text-brand-navy focus:ring-brand-navy accent-[#122B70] cursor-pointer"
+                       value="${opt.id_opsi}"
+                       data-grup="${escapeHtml(grup.grup_opsi)}"
+                       data-nama="${escapeHtml(opt.nama_opsi)}"
+                       data-harga="${opt.tambahan_harga || 0}"
+                       ${isChecked ? 'checked' : ''}
+                       onchange="hitungModalLive()">
+                <span class="text-xs font-bold text-slate-800">${escapeHtml(opt.nama_opsi)}</span>
+              </div>
+              <span class="text-xs font-extrabold ${tambahanHarga > 0 ? 'text-brand-navy' : 'text-slate-500'}">${hargaTeks}</span>`;
+
+            listDiv.appendChild(label);
           });
 
-          div.appendChild(label);
-          div.appendChild(select);
+          div.appendChild(listDiv);
           opsiContainer.appendChild(div);
         });
         opsiContainer.classList.remove('hidden');
@@ -860,9 +879,8 @@ $shiftBerjalan = !empty($shiftBerjalan);
       const basePrice = parseFloat(modalActiveItem.harga) || 0;
       let totalTambahan = 0;
 
-      document.querySelectorAll('.modal-opsi-select').forEach(sel => {
-        const opt = sel.options[sel.selectedIndex];
-        if (opt) totalTambahan += parseFloat(opt.getAttribute('data-harga')) || 0;
+      document.querySelectorAll('.modal-opsi-radio:checked').forEach(radio => {
+        totalTambahan += parseFloat(radio.getAttribute('data-harga')) || 0;
       });
       document.querySelectorAll('.modal-addon-checkbox:checked').forEach(cb => {
         totalTambahan += parseFloat(cb.getAttribute('data-harga')) || 0;
@@ -881,17 +899,14 @@ $shiftBerjalan = !empty($shiftBerjalan);
       const selectedOpsi = [];
       const opsiIds      = [];
 
-      document.querySelectorAll('.modal-opsi-select').forEach(sel => {
-        const opt = sel.options[sel.selectedIndex];
-        if (opt) {
-          const oId    = parseInt(opt.value, 10);
-          const oHarga = parseFloat(opt.getAttribute('data-harga')) || 0;
-          const oNama  = opt.getAttribute('data-nama') || opt.textContent;
-          const grup   = sel.getAttribute('data-grup') || 'Varian';
-          totalTambahan += oHarga;
-          opsiIds.push(oId);
-          selectedOpsi.push({ id_opsi: oId, grup_opsi: grup, nama_opsi: oNama, tambahan_harga: oHarga });
-        }
+      document.querySelectorAll('.modal-opsi-radio:checked').forEach(radio => {
+        const oId    = parseInt(radio.value, 10);
+        const oHarga = parseFloat(radio.getAttribute('data-harga')) || 0;
+        const oNama  = radio.getAttribute('data-nama') || '';
+        const grup   = radio.getAttribute('data-grup') || 'Varian';
+        totalTambahan += oHarga;
+        opsiIds.push(oId);
+        selectedOpsi.push({ id_opsi: oId, grup_opsi: grup, nama_opsi: oNama, tambahan_harga: oHarga });
       });
 
       const selectedAddons = [];

@@ -65,7 +65,8 @@ class StokBahanController
             'tanggal' => $_GET['tanggal_riwayat'] ?? ''
         ];
 
-        if ($role === 'kasir') {
+        // Riwayat kasir hanya menampilkan aktivitas akun yang sedang login.
+        if ($role === 'kasir' || $role === 'pegawai') {
             $filterRiwayat['user_id'] = $idUser > 0 ? $idUser : -1;
         }
 
@@ -130,9 +131,11 @@ class StokBahanController
      * Memperbarui stok.
      * Super Admin, Owner, Admin, dan Kasir diperbolehkan.
      */
-    public function update($id = null): void
-    {
-        require_role(['super_admin', 'owner', 'admin', 'kasir', 'pegawai']);
+   public function update($id = null)
+{
+    require_role(['super_admin', 'owner', 'admin']);
+
+    // Lanjutkan isi method update() yang sudah ada.
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (
@@ -266,7 +269,12 @@ class StokBahanController
         $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
         $pesanError = get_flash('error');
 
-        require BASE_PATH . '/views/admin/update-stok.php';
+        // Pisahkan halaman update kasir dari halaman pengelola.
+        if ($this->isPengelola()) {
+            require BASE_PATH . '/views/admin/update-stok.php';
+        } else {
+            require BASE_PATH . '/views/pegawai/update-stok.php';
+        }
     }
 
     public function hapus($id = null): void

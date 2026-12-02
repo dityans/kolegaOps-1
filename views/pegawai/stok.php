@@ -1,7 +1,7 @@
 
 <?php
 // views/pegawai/stok.php
-// Tampilan Stok Bahan Baku dan Riwayat Stok Pegawai KolegaOps
+// Tampilan Stok Bahan Baku dan Riwayat Stok Kasir KolegaOps
 
 $daftarStok = $daftarStok ?? [];
 $riwayatStok = $riwayatStok ?? [];
@@ -30,6 +30,70 @@ function eStokPegawai($value): string
 {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
+
+// Kelompokkan riwayat POS berdasarkan transaksi dan menu.
+$kelompokRiwayat = [];
+
+foreach ($riwayatStok as $r) {
+    if (($r['sumber'] ?? '') === 'pos') {
+        $idTransaksi = $r['id_transaksi'] ?? 'tanpa-transaksi';
+        $idMenu = $r['id_menu'] ?? 'menu-lama';
+        $key = 'pos-' . $idTransaksi . '-' . $idMenu;
+
+        if (!isset($kelompokRiwayat[$key])) {
+            $kelompokRiwayat[$key] = [
+                'tipe' => 'pos',
+                'waktu' => $r['create_at'] ?? null,
+                'kode_transaksi' => $r['kode_transaksi'] ?? null,
+                'nama_menu' => $r['nama_menu'] ?? $r['kelompok_menu'] ?? 'Menu tidak teridentifikasi',
+                'nama_user' => $r['nama_user'] ?? 'Pengguna',
+                'bahan' => []
+            ];
+        }
+
+        $kelompokRiwayat[$key]['bahan'][] = $r;
+    } else {
+        $key = 'manual-' . ($r['id_riwayat'] ?? count($kelompokRiwayat));
+
+        $kelompokRiwayat[$key] = [
+            'tipe' => 'manual',
+            'data' => $r
+        ];
+    }
+}
+
+// Urutkan aktivitas berdasarkan waktu terbaru.
+uasort($kelompokRiwayat, function ($a, $b) {
+    $waktuA = $a['tipe'] === 'pos'
+        ? ($a['waktu'] ?? '')
+        : ($a['data']['create_at'] ?? '');
+
+    $waktuB = $b['tipe'] === 'pos'
+        ? ($b['waktu'] ?? '')
+        : ($b['data']['create_at'] ?? '');
+
+    return strtotime((string) $waktuB) <=> strtotime((string) $waktuA);
+});
+
+// Pagination 10 aktivitas per halaman.
+$jumlahPerHalaman = 10;
+$totalKelompok = count($kelompokRiwayat);
+$totalHalaman = max(1, (int) ceil($totalKelompok / $jumlahPerHalaman));
+
+$halamanAktif = max(1, (int) ($_GET['halaman'] ?? 1));
+$halamanAktif = min($halamanAktif, $totalHalaman);
+
+$offset = ($halamanAktif - 1) * $jumlahPerHalaman;
+$riwayatHalaman = array_slice($kelompokRiwayat, $offset, $jumlahPerHalaman, true);
+
+$nomorAwal = $totalKelompok > 0 ? $offset + 1 : 0;
+$nomorAkhir = min($offset + $jumlahPerHalaman, $totalKelompok);
+
+// Pertahankan filter ketika berpindah halaman.
+$parameterHalaman = $_GET;
+$parameterHalaman['controller'] = 'stok_bahan';
+$parameterHalaman['action'] = 'index';
+$parameterHalaman['tab'] = 'riwayat';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -64,7 +128,6 @@ function eStokPegawai($value): string
 
 <main class="flex-1 p-8 overflow-y-auto min-h-screen">
 
-    <!-- HEADER -->
     <header class="flex items-center justify-between pb-6 border-b border-slate-200 mb-6 bg-white px-8 py-6 rounded-2xl shadow-sm">
         <div>
             <h2 class="text-3xl font-extrabold text-slate-900">Stok Bahan Baku</h2>
@@ -75,20 +138,18 @@ function eStokPegawai($value): string
         </div>
     </header>
 
-    <!-- NOTIFIKASI -->
     <?php if (!empty($pesanSukses)): ?>
         <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-sm">
-            ✅ <?= eStokPegawai($pesanSukses) ?>
+            <?= eStokPegawai($pesanSukses) ?>
         </div>
     <?php endif; ?>
 
     <?php if (!empty($pesanError)): ?>
         <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold text-sm">
-            ⚠️ <?= eStokPegawai($pesanError) ?>
+            <?= eStokPegawai($pesanError) ?>
         </div>
     <?php endif; ?>
 
-    <!-- TAB -->
     <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex gap-2 mb-6">
         <button type="button" id="tabDaftar"
                 onclick="gantiTabPegawai('daftar')"
@@ -103,13 +164,9 @@ function eStokPegawai($value): string
         </button>
     </div>
 
-    <!-- ====================================== -->
-    <!-- TAB DAFTAR STOK -->
-    <!-- ====================================== -->
-
+    <!-- DAFTAR STOK -->
     <section id="kontenDaftar">
 
-        <!-- STATISTIK -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
 
             <div class="bg-brand-navy text-white p-6 rounded-2xl shadow-sm">
@@ -152,7 +209,6 @@ function eStokPegawai($value): string
 
         </div>
 
-        <!-- FILTER STOK -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
 
             <div class="md:col-span-6">
@@ -184,20 +240,17 @@ function eStokPegawai($value): string
 
         </div>
 
-        <!-- TABEL STOK -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
 
             <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                <h3 class="font-bold text-slate-900">
-                    Detail Stok Bahan Baku
-                </h3>
+                <h3 class="font-bold text-slate-900">Detail Stok Bahan Baku</h3>
                 <span class="text-xs text-slate-400">
                     Satuan mengikuti masing-masing item
                 </span>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+                <table class="w-full text-left text-sm" id="stokTablePegawai">
 
                     <thead class="bg-brand-darkNavy text-white">
                         <tr>
@@ -206,7 +259,6 @@ function eStokPegawai($value): string
                             <th class="p-4">MINIMUM</th>
                             <th class="p-4">SATUAN</th>
                             <th class="p-4">STATUS</th>
-                            <th class="p-4">AKSI</th>
                         </tr>
                     </thead>
 
@@ -214,7 +266,7 @@ function eStokPegawai($value): string
 
                     <?php if (empty($daftarStok)): ?>
                         <tr>
-                            <td colspan="6" class="p-8 text-center text-slate-400">
+                            <td colspan="5" class="p-8 text-center text-slate-400">
                                 Belum ada data stok bahan baku.
                             </td>
                         </tr>
@@ -258,13 +310,6 @@ function eStokPegawai($value): string
                                     <?php endif; ?>
                                 </td>
 
-                                <td class="p-4 whitespace-nowrap">
-                                    <a href="index.php?controller=stok_bahan&action=update&id=<?= (int) $s['id'] ?>"
-                                       class="text-brand-navy font-bold hover:underline">
-                                        Update
-                                    </a>
-                                </td>
-
                             </tr>
 
                         <?php endforeach; ?>
@@ -284,20 +329,18 @@ function eStokPegawai($value): string
         </div>
 
         <div class="bg-blue-50 border border-blue-200 p-4 rounded-2xl text-sm text-blue-900">
-            💡 <strong>Petunjuk Operasional:</strong>
-            Lakukan pembaruan stok sesuai kondisi persediaan sebenarnya.
-            Perhatikan bahan yang berstatus Kritis agar segera dilakukan restock.
+            <strong>Informasi:</strong>
+            Kasir dapat melihat kondisi persediaan bahan baku dan menu kemasan.
+            Penambahan maupun pengurangan stok secara manual hanya dapat dilakukan oleh Owner/Admin.
+            Pengurangan stok dari transaksi POS tetap tercatat secara otomatis.
         </div>
 
     </section>
 
-    <!-- ====================================== -->
-    <!-- TAB RIWAYAT STOK -->
-    <!-- ====================================== -->
-
+    <!-- RIWAYAT STOK -->
     <section id="kontenRiwayat" class="hidden">
 
-        <div class="mb-5">
+        <div class="mb-4">
             <h3 class="text-xl font-extrabold text-slate-900">
                 Riwayat Perubahan Stok
             </h3>
@@ -306,78 +349,67 @@ function eStokPegawai($value): string
             </p>
         </div>
 
-        <!-- STATISTIK RIWAYAT -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
 
-            <div class="bg-brand-navy text-white p-6 rounded-2xl">
-                <p class="text-xs text-blue-200 font-bold uppercase">
-                    TOTAL AKTIVITAS
-                </p>
-                <h3 class="text-4xl font-extrabold mt-3">
+            <div class="bg-brand-navy text-white p-4 rounded-xl">
+                <p class="text-xs text-blue-200 font-bold uppercase">TOTAL AKTIVITAS</p>
+                <h3 class="text-2xl font-extrabold mt-1">
                     <?= (int) $jumlahAktivitas ?>
                 </h3>
-                <p class="text-xs text-blue-200 mt-2">
-                    Jumlah catatan perubahan stok
-                </p>
+                <p class="text-xs text-blue-200 mt-1">Catatan perubahan stok</p>
             </div>
 
-            <div class="bg-white border border-emerald-200 p-6 rounded-2xl">
-                <p class="text-xs text-emerald-600 font-bold uppercase">
-                    STOK MASUK
-                </p>
-                <h3 class="text-4xl font-extrabold text-emerald-600 mt-3">
+            <div class="bg-white border border-emerald-200 p-4 rounded-xl">
+                <p class="text-xs text-emerald-600 font-bold uppercase">STOK MASUK</p>
+                <h3 class="text-2xl font-extrabold text-emerald-600 mt-1">
                     <?= (int) $jumlahMasuk ?>
                 </h3>
-                <p class="text-xs text-slate-500 mt-2">
-                    Aktivitas penambahan stok
-                </p>
+                <p class="text-xs text-slate-500 mt-1">Penambahan persediaan</p>
             </div>
 
-            <div class="bg-white border border-red-200 p-6 rounded-2xl">
-                <p class="text-xs text-red-600 font-bold uppercase">
-                    STOK KELUAR
-                </p>
-                <h3 class="text-4xl font-extrabold text-red-600 mt-3">
+            <div class="bg-white border border-red-200 p-4 rounded-xl">
+                <p class="text-xs text-red-600 font-bold uppercase">STOK KELUAR</p>
+                <h3 class="text-2xl font-extrabold text-red-600 mt-1">
                     <?= (int) $jumlahKeluar ?>
                 </h3>
-                <p class="text-xs text-slate-500 mt-2">
-                    Aktivitas pengurangan stok
-                </p>
+                <p class="text-xs text-slate-500 mt-1">Pengurangan persediaan</p>
             </div>
 
         </div>
 
-        <!-- FILTER RIWAYAT OTOMATIS -->
+        <!-- FILTER RIWAYAT -->
         <form method="GET" action="index.php"
               id="formFilterRiwayatPegawai"
-              class="bg-white border border-slate-200 rounded-2xl p-5 mb-6">
+              class="bg-white border border-slate-200 rounded-xl p-4 mb-4">
 
             <input type="hidden" name="controller" value="stok_bahan">
             <input type="hidden" name="action" value="index">
             <input type="hidden" name="tab" value="riwayat">
 
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
 
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-500 mb-2">
-                        Cari bahan atau alasan
+                <div class="md:col-span-3 min-w-0">
+                    <label for="searchRiwayatPegawai"
+                           class="block text-xs font-bold text-slate-500 mb-2">
+                        Pencarian
                     </label>
                     <input type="text"
                            name="search_riwayat"
                            id="searchRiwayatPegawai"
                            value="<?= eStokPegawai($filterRiwayat['search'] ?? '') ?>"
-                           placeholder="Nama bahan atau keterangan..."
+                           placeholder="Cari bahan atau menu..."
                            autocomplete="off"
-                           class="w-full border border-slate-200 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-brand-skyBlue">
+                           class="w-full min-w-0 border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-brand-skyBlue">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-2">
-                        Jenis perubahan
+                <div class="md:col-span-2 min-w-0">
+                    <label for="jenisRiwayatPegawai"
+                           class="block text-xs font-bold text-slate-500 mb-2">
+                        Jenis
                     </label>
                     <select name="jenis_riwayat"
                             id="jenisRiwayatPegawai"
-                            class="w-full border border-slate-200 rounded-lg px-3 py-3 text-sm">
+                            class="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2.5 text-sm">
                         <option value="semua" <?= ($filterRiwayat['jenis'] ?? 'semua') === 'semua' ? 'selected' : '' ?>>
                             Semua jenis
                         </option>
@@ -390,13 +422,14 @@ function eStokPegawai($value): string
                     </select>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-2">
+                <div class="md:col-span-2 min-w-0">
+                    <label for="sumberRiwayatPegawai"
+                           class="block text-xs font-bold text-slate-500 mb-2">
                         Sumber
                     </label>
                     <select name="sumber_riwayat"
                             id="sumberRiwayatPegawai"
-                            class="w-full border border-slate-200 rounded-lg px-3 py-3 text-sm">
+                            class="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2.5 text-sm">
                         <option value="semua" <?= ($filterRiwayat['sumber'] ?? 'semua') === 'semua' ? 'selected' : '' ?>>
                             Semua sumber
                         </option>
@@ -409,159 +442,332 @@ function eStokPegawai($value): string
                     </select>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-2">
-                        Tanggal aktivitas
+                <div class="md:col-span-3 min-w-0">
+                    <label for="tanggalRiwayatPegawai"
+                           class="block text-xs font-bold text-slate-500 mb-2">
+                        Tanggal
                     </label>
                     <input type="date"
                            name="tanggal_riwayat"
                            id="tanggalRiwayatPegawai"
                            value="<?= eStokPegawai($filterRiwayat['tanggal'] ?? '') ?>"
-                           class="w-full border border-slate-200 rounded-lg px-3 py-3 text-sm">
+                           class="w-full min-w-0 border border-slate-200 rounded-lg px-2 py-2.5 text-sm">
+                </div>
+
+                <div class="md:col-span-2 min-w-0">
+                    <a href="index.php?controller=stok_bahan&action=index&tab=riwayat"
+                       class="flex items-center justify-center w-full whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg px-3 py-2.5 transition">
+                        Reset
+                    </a>
                 </div>
 
             </div>
-
-            <a href="index.php?controller=stok_bahan&action=index&tab=riwayat"
-               class="inline-block text-sm text-brand-navy font-bold mt-4 hover:underline">
-                Reset Filter
-            </a>
-
         </form>
 
-        <!-- TABEL RIWAYAT -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- DAFTAR AKTIVITAS -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
 
-            <div class="px-6 py-5 border-b border-slate-100 bg-slate-50">
-                <h3 class="font-bold text-slate-900">
-                    Daftar Aktivitas Stok
-                </h3>
-                <p class="text-xs text-slate-500 mt-1">
-                    Riwayat perubahan stok berdasarkan waktu pencatatan.
-                </p>
+            <div class="px-4 py-3 border-b border-slate-100 bg-brand-darkNavy text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                <div>
+                    <h3 class="font-bold text-sm">Daftar Aktivitas Stok</h3>
+                    <p class="text-xs text-blue-200 mt-0.5">
+                        Riwayat penambahan dan pengurangan persediaan
+                    </p>
+                </div>
+                <span class="text-xs text-blue-100">
+                    <?= $totalKelompok ?> aktivitas ditemukan
+                </span>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
+            <div class="p-3 sm:p-4 space-y-2.5">
 
-                    <thead class="bg-brand-darkNavy text-white">
-                        <tr>
-                            <th class="p-4">WAKTU</th>
-                            <th class="p-4">BAHAN BAKU</th>
-                            <th class="p-4">JENIS</th>
-                            <th class="p-4">PERUBAHAN</th>
-                            <th class="p-4">STOK SEBELUM</th>
-                            <th class="p-4">STOK SESUDAH</th>
-                            <th class="p-4">SUMBER</th>
-                            <th class="p-4">KETERANGAN</th>
-                            <th class="p-4">PENGGUNA</th>
-                        </tr>
-                    </thead>
+                <?php if (empty($riwayatHalaman)): ?>
 
-                    <tbody>
+                    <div class="py-10 text-center">
+                        <p class="font-semibold text-slate-600">
+                            Belum ada aktivitas stok
+                        </p>
+                        <p class="text-sm text-slate-400 mt-1">
+                            Tidak ada riwayat yang sesuai dengan filter.
+                        </p>
+                    </div>
 
-                    <?php if (empty($riwayatStok)): ?>
-                        <tr>
-                            <td colspan="9" class="p-10 text-center text-slate-400">
-                                Tidak ada riwayat stok yang sesuai dengan filter.
-                            </td>
-                        </tr>
-                    <?php else: ?>
+                <?php else: ?>
 
-                        <?php foreach ($riwayatStok as $r): ?>
+                    <?php foreach ($riwayatHalaman as $kelompok): ?>
+
+                        <?php if ($kelompok['tipe'] === 'pos'): ?>
+
                             <?php
+                                $waktuTampil = !empty($kelompok['waktu'])
+                                    ? date('d-m-Y H:i', strtotime($kelompok['waktu']))
+                                    : '-';
+                            ?>
+
+                            <div class="border border-blue-200 rounded-lg overflow-hidden">
+
+                                <div class="bg-blue-50 px-3 py-2 border-b border-blue-100">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="font-bold text-brand-navy text-sm">
+                                                    <?= eStokPegawai($kelompok['nama_menu']) ?>
+                                                </h4>
+                                                <span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-bold">
+                                                    Transaksi POS
+                                                </span>
+                                            </div>
+
+                                            <p class="text-xs text-slate-500 mt-1">
+                                                <?= eStokPegawai($kelompok['kode_transaksi'] ?? '-') ?>
+                                                <span class="mx-1">|</span>
+                                                <?= eStokPegawai($waktuTampil) ?>
+                                            </p>
+                                        </div>
+
+                                        <div class="sm:text-right">
+                                            <p class="text-xs text-slate-400">Pengguna</p>
+                                            <p class="text-xs font-semibold text-slate-700">
+                                                <?= eStokPegawai($kelompok['nama_user']) ?>
+                                            </p>
+                                        </div>
+
+                                    </div>
+
+                                    <div class="mt-2 flex items-center gap-2 text-xs">
+                                        <span class="bg-red-100 text-red-700 px-2 py-0.5 rounded font-bold">
+                                            Stok Keluar
+                                        </span>
+                                        <span class="text-slate-500">
+                                            <?= count($kelompok['bahan']) ?> bahan digunakan
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="p-3">
+                                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">
+                                        Rincian Penggunaan Bahan
+                                    </p>
+
+                                    <div class="space-y-1.5">
+
+                                        <?php foreach ($kelompok['bahan'] as $b): ?>
+
+                                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-center bg-slate-50 rounded-md px-3 py-2">
+
+                                                <div class="sm:col-span-4">
+                                                    <span class="text-sm font-semibold text-slate-700">
+                                                        <?= eStokPegawai($b['nama_bahan'] ?? '-') ?>
+                                                    </span>
+                                                </div>
+
+                                                <div class="sm:col-span-3">
+                                                    <p class="text-xs text-slate-400">Perubahan</p>
+                                                    <p class="text-sm font-bold text-red-600">
+                                                        -<?= formatAngkaStokPegawai($b['jumlah'] ?? 0) ?>
+                                                        <?= eStokPegawai($b['satuan'] ?? '') ?>
+                                                    </p>
+                                                </div>
+
+                                                <div class="sm:col-span-5">
+                                                    <p class="text-xs text-slate-400">
+                                                        Stok sebelum dan sesudah
+                                                    </p>
+                                                    <div class="flex items-center gap-2 text-sm">
+                                                        <span class="text-slate-600">
+                                                            <?= formatAngkaStokPegawai($b['stok_sebelum'] ?? 0) ?>
+                                                        </span>
+                                                        <span class="text-slate-400">→</span>
+                                                        <span class="font-bold text-brand-navy">
+                                                            <?= formatAngkaStokPegawai($b['stok_sesudah'] ?? 0) ?>
+                                                        </span>
+                                                        <span class="text-xs text-slate-500">
+                                                            <?= eStokPegawai($b['satuan'] ?? '') ?>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+
+                                        <?php endforeach; ?>
+
+                                    </div>
+
+                                    <p class="text-xs text-slate-400 mt-2">
+                                        Pengurangan stok dilakukan otomatis setelah transaksi POS berhasil.
+                                    </p>
+                                </div>
+                            </div>
+
+                        <?php else: ?>
+
+                            <?php
+                                $r = $kelompok['data'];
                                 $masuk = ($r['jenis'] ?? '') === 'masuk';
 
                                 $waktuTampil = !empty($r['create_at'])
                                     ? date('d-m-Y H:i', strtotime($r['create_at']))
                                     : '-';
-
-                                $namaPengguna = $r['nama_user'] ?? 'Pengguna tidak diketahui';
                             ?>
 
-                            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                            <div class="border <?= $masuk ? 'border-emerald-200' : 'border-red-200' ?> rounded-lg overflow-hidden">
 
-                                <td class="p-4 whitespace-nowrap text-slate-600">
-                                    <?= eStokPegawai($waktuTampil) ?>
-                                </td>
+                                <div class="<?= $masuk ? 'bg-emerald-50' : 'bg-red-50' ?> px-3 py-2 border-b <?= $masuk ? 'border-emerald-100' : 'border-red-100' ?>">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
 
-                                <td class="p-4 font-bold text-brand-navy">
-                                    <?= eStokPegawai($r['nama_bahan'] ?? '-') ?>
-                                </td>
-
-                                <td class="p-4">
-                                    <?php if ($masuk): ?>
-                                        <span class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-lg text-xs font-bold">
-                                            Stok Masuk
-                                        </span>
-                                    <?php else: ?>
-                                        <span class="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-xs font-bold">
-                                            Stok Keluar
-                                        </span>
-                                    <?php endif; ?>
-                                </td>
-
-                                <td class="p-4 font-extrabold <?= $masuk ? 'text-emerald-600' : 'text-red-600' ?>">
-                                    <?= $masuk ? '+' : '-' ?><?= formatAngkaStokPegawai($r['jumlah'] ?? 0) ?>
-                                    <?= eStokPegawai($r['satuan'] ?? '') ?>
-                                </td>
-
-                                <td class="p-4 text-slate-600">
-                                    <?= formatAngkaStokPegawai($r['stok_sebelum'] ?? 0) ?>
-                                </td>
-
-                                <td class="p-4 font-bold text-slate-800">
-                                    <?= formatAngkaStokPegawai($r['stok_sesudah'] ?? 0) ?>
-                                </td>
-
-                                <td class="p-4">
-                                    <?php if (($r['sumber'] ?? '') === 'pos'): ?>
-                                        <span class="bg-blue-100 text-blue-700 px-2 py-1 rounded-lg text-xs font-bold">
-                                            Transaksi POS
-                                        </span>
-                                    <?php else: ?>
-                                        <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded-lg text-xs font-bold">
-                                            Update Manual
-                                        </span>
-                                    <?php endif; ?>
-                                </td>
-
-                                <td class="p-4 text-slate-600 min-w-48">
-                                    <?= eStokPegawai($r['keterangan'] ?? '-') ?>
-
-                                    <?php if (!empty($r['kode_transaksi'])): ?>
-                                        <div class="text-xs text-blue-600 mt-1">
-                                            Transaksi: <?= eStokPegawai($r['kode_transaksi']) ?>
+                                        <div>
+                                            <h4 class="font-bold text-slate-800 text-sm">
+                                                <?= eStokPegawai($r['nama_bahan'] ?? '-') ?>
+                                            </h4>
+                                            <p class="text-xs text-slate-500 mt-0.5">
+                                                <?= eStokPegawai($waktuTampil) ?>
+                                                <span class="mx-1">|</span>
+                                                Aktivitas manual
+                                            </p>
                                         </div>
-                                    <?php endif; ?>
 
-                                    <?php if (!empty($r['nama_menu'])): ?>
-                                        <div class="text-xs text-slate-400 mt-1">
-                                            Menu: <?= eStokPegawai($r['nama_menu']) ?>
+                                        <span class="<?= $masuk ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' ?> px-2.5 py-1 rounded-md text-xs font-bold w-fit">
+                                            <?= $masuk ? 'Stok Masuk' : 'Stok Keluar' ?>
+                                        </span>
+
+                                    </div>
+                                </div>
+
+                                <div class="p-3">
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+                                        <div>
+                                            <p class="text-xs text-slate-400 mb-0.5">
+                                                Perubahan Stok
+                                            </p>
+                                            <p class="text-base font-extrabold <?= $masuk ? 'text-emerald-600' : 'text-red-600' ?>">
+                                                <?= $masuk ? '+' : '-' ?><?= formatAngkaStokPegawai($r['jumlah'] ?? 0) ?>
+                                                <span class="text-xs font-semibold">
+                                                    <?= eStokPegawai($r['satuan'] ?? '') ?>
+                                                </span>
+                                            </p>
                                         </div>
-                                    <?php endif; ?>
-                                </td>
 
-                                <td class="p-4 text-slate-600">
-                                    <?= eStokPegawai($namaPengguna) ?>
-                                </td>
+                                        <div>
+                                            <p class="text-xs text-slate-400 mb-0.5">
+                                                Stok Sebelum
+                                            </p>
+                                            <p class="text-sm font-semibold text-slate-700">
+                                                <?= formatAngkaStokPegawai($r['stok_sebelum'] ?? 0) ?>
+                                                <?= eStokPegawai($r['satuan'] ?? '') ?>
+                                            </p>
+                                        </div>
 
-                            </tr>
+                                        <div>
+                                            <p class="text-xs text-slate-400 mb-0.5">
+                                                Stok Sesudah
+                                            </p>
+                                            <p class="text-sm font-bold text-brand-navy">
+                                                <?= formatAngkaStokPegawai($r['stok_sesudah'] ?? 0) ?>
+                                                <?= eStokPegawai($r['satuan'] ?? '') ?>
+                                            </p>
+                                        </div>
 
-                        <?php endforeach; ?>
+                                    </div>
 
-                    <?php endif; ?>
+                                    <div class="mt-2 pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:justify-between gap-1">
 
-                    </tbody>
-                </table>
+                                        <p class="text-xs text-slate-500">
+                                            Pengguna:
+                                            <span class="font-semibold text-slate-700">
+                                                <?= eStokPegawai($r['nama_user'] ?? 'Pengguna tidak diketahui') ?>
+                                            </span>
+                                        </p>
+
+                                        <?php if (!empty($r['keterangan']) && $r['keterangan'] !== '-'): ?>
+                                            <p class="text-xs text-slate-500 sm:text-right">
+                                                <?= eStokPegawai($r['keterangan']) ?>
+                                            </p>
+                                        <?php endif; ?>
+
+                                    </div>
+                                </div>
+                            </div>
+
+                        <?php endif; ?>
+
+                    <?php endforeach; ?>
+
+                <?php endif; ?>
+
             </div>
 
-            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 text-sm text-slate-500">
-                Menampilkan <?= count($riwayatStok) ?> aktivitas riwayat stok.
+            <!-- PAGINATION -->
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+
+                <p class="text-xs text-slate-500">
+                    Menampilkan
+                    <strong class="text-slate-700">
+                        <?= $nomorAwal ?>–<?= $nomorAkhir ?>
+                    </strong>
+                    dari
+                    <strong class="text-slate-700">
+                        <?= $totalKelompok ?>
+                    </strong>
+                    aktivitas
+                </p>
+
+                <?php if ($totalHalaman > 1): ?>
+                    <div class="flex items-center gap-1.5">
+
+                        <?php if ($halamanAktif > 1): ?>
+                            <?php
+                                $parameterSebelumnya = $parameterHalaman;
+                                $parameterSebelumnya['halaman'] = $halamanAktif - 1;
+                            ?>
+                            <a href="index.php?<?= eStokPegawai(http_build_query($parameterSebelumnya)) ?>"
+                               class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                &laquo; Sebelumnya
+                            </a>
+                        <?php endif; ?>
+
+                        <?php
+                            $mulaiHalaman = max(1, $halamanAktif - 2);
+                            $akhirHalaman = min($totalHalaman, $halamanAktif + 2);
+                        ?>
+
+                        <?php for ($i = $mulaiHalaman; $i <= $akhirHalaman; $i++): ?>
+                            <?php
+                                $parameterNomor = $parameterHalaman;
+                                $parameterNomor['halaman'] = $i;
+                            ?>
+
+                            <a href="index.php?<?= eStokPegawai(http_build_query($parameterNomor)) ?>"
+                               class="min-w-8 text-center px-3 py-1.5 rounded-lg text-xs font-bold border
+                               <?= $i === $halamanAktif
+                                   ? 'bg-brand-navy text-white border-brand-navy'
+                                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' ?>">
+                                <?= $i ?>
+                            </a>
+                        <?php endfor; ?>
+
+                        <?php if ($halamanAktif < $totalHalaman): ?>
+                            <?php
+                                $parameterBerikutnya = $parameterHalaman;
+                                $parameterBerikutnya['halaman'] = $halamanAktif + 1;
+                            ?>
+                            <a href="index.php?<?= eStokPegawai(http_build_query($parameterBerikutnya)) ?>"
+                               class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                Berikutnya &raquo;
+                            </a>
+                        <?php endif; ?>
+
+                    </div>
+                <?php endif; ?>
+
+                <p class="text-xs text-slate-400">
+                    Halaman <?= $halamanAktif ?> dari <?= $totalHalaman ?>
+                </p>
+
             </div>
 
         </div>
-
     </section>
 
 </main>
@@ -625,7 +831,6 @@ function eStokPegawai($value): string
             `Menampilkan ${visibleCount} dari ${totalAwal} item`;
     }
 
-    // Pencarian dan filter riwayat otomatis.
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('formFilterRiwayatPegawai');
         const search = document.getElementById('searchRiwayatPegawai');
@@ -633,9 +838,11 @@ function eStokPegawai($value): string
         const sumber = document.getElementById('sumberRiwayatPegawai');
         const tanggal = document.getElementById('tanggalRiwayatPegawai');
 
-        let timerPencarian;
+        if (!form || !search || !jenis || !sumber || !tanggal) {
+            return;
+        }
 
-        if (!form) return;
+        let timerPencarian;
 
         search.addEventListener('input', function () {
             clearTimeout(timerPencarian);

@@ -1,6 +1,5 @@
 
 <?php
-// views/pegawai/dashboard.php
 // Dashboard Pegawai & Kasir KolegaOps
 
 $shiftAda = !empty($shiftAktif);
@@ -52,7 +51,6 @@ $idShift = $shiftBerjalan
 
   <main class="flex-1 min-w-0 p-8 overflow-y-auto min-h-screen">
 
-    <!-- Header -->
     <header class="flex items-center justify-between pb-5 border-b border-slate-200 mb-6 bg-white px-8 py-5 rounded-2xl shadow-sm">
       <div>
         <h2 class="text-2xl font-extrabold text-slate-900">Dashboard</h2>
@@ -66,7 +64,6 @@ $idShift = $shiftBerjalan
       </div>
     </header>
 
-    <!-- Notifikasi -->
     <?php if (!empty($pesanSukses)): ?>
       <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-xs">
         <?= htmlspecialchars($pesanSukses) ?>
@@ -79,10 +76,8 @@ $idShift = $shiftBerjalan
       </div>
     <?php endif; ?>
 
-    <!-- Statistik -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
 
-      <!-- Penjualan Hari Ini -->
       <div class="bg-brand-navy text-white p-6 rounded-2xl shadow-sm flex flex-col justify-between">
         <p class="text-xs font-bold text-blue-200 uppercase tracking-wider">
           PENJUALAN HARI INI
@@ -101,7 +96,6 @@ $idShift = $shiftBerjalan
         </p>
       </div>
 
-      <!-- Penjualan Shift Kasir -->
       <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
         <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">
           PENJUALAN SHIFT SAYA
@@ -120,7 +114,6 @@ $idShift = $shiftBerjalan
         </p>
       </div>
 
-      <!-- Stok Kritis -->
       <div class="bg-gradient-to-br from-amber-50 to-orange-50 p-6 rounded-2xl border border-orange-200 shadow-sm flex flex-col justify-between">
         <p class="text-xs font-bold text-orange-700 uppercase tracking-wider">
           STOK KRITIS PERHATIAN
@@ -141,10 +134,9 @@ $idShift = $shiftBerjalan
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-      <!-- Kolom Kiri -->
       <div class="lg:col-span-7 space-y-6">
 
-        <!-- Status Shift Bersama -->
+        <!-- Status Shift Saya -->
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
 
           <?php if ($shiftBerjalan): ?>
@@ -164,10 +156,6 @@ $idShift = $shiftBerjalan
 
                 <p class="text-xs text-slate-600 mt-2 font-medium">
                   Dibuka oleh <?= htmlspecialchars($namaPembukaShift) ?>
-                </p>
-
-                <p class="text-xs text-slate-500 mt-1">
-                  Semua kasir dapat bertugas pada shift ini.
                 </p>
 
                 <?php if (!empty($shiftAktif['waktu_buka'])): ?>
@@ -274,7 +262,7 @@ $idShift = $shiftBerjalan
 
         </div>
 
-        <!-- Pembayaran Shift Kasir -->
+        <!-- Pembayaran Shift Saya -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
           <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
@@ -318,7 +306,6 @@ $idShift = $shiftBerjalan
 
       </div>
 
-      <!-- Kolom Kanan -->
       <div class="lg:col-span-5 space-y-6">
 
         <!-- Stok Perlu Perhatian -->
@@ -378,12 +365,12 @@ $idShift = $shiftBerjalan
 
         </div>
 
-        <!-- Pengeluaran Shift Bersama -->
+        <!-- Pengeluaran Shift Saya -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
           <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
             <h3 class="font-bold text-slate-900 text-base">
-              Pengeluaran shift
+              Pengeluaran shift saya
             </h3>
 
             <?php if ($shiftBerjalan): ?>
@@ -431,7 +418,7 @@ $idShift = $shiftBerjalan
 
           <div class="p-3.5 px-6 bg-slate-50 border-t border-slate-100 flex justify-between items-center font-bold text-xs">
             <span class="text-slate-700">
-              Total Pengeluaran Shift
+              Total Pengeluaran Shift Saya
             </span>
 
             <span class="text-red-600 text-sm">
@@ -464,26 +451,57 @@ $idShift = $shiftBerjalan
           </h3>
 
           <p class="text-xs text-slate-500 mt-2">
-            Apakah kamu yakin ingin membuka shift sekarang?
+            Pilih jenis shift yang akan kamu jalankan.
           </p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 pt-2">
+        <form
+          action="index.php?controller=dashboard&action=bukaShift"
+          method="POST"
+          class="space-y-4 text-left">
 
-          <button
-            type="button"
-            onclick="tutupModalKonfirmasiBuka()"
-            class="w-full py-2.5 font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition">
-            Batal
-          </button>
+          <?php if (function_exists('csrf_token')): ?>
+            <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+          <?php endif; ?>
 
-          <form
-            action="index.php?controller=dashboard&action=bukaShift"
-            method="POST">
+          <input
+            type="hidden"
+            name="buka_shift_token"
+            value="<?= htmlspecialchars($tokenBukaShift ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
-            <?php if (function_exists('csrf_token')): ?>
-              <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
-            <?php endif; ?>
+          <div>
+            <label
+              for="nama_shift"
+              class="block text-xs font-bold text-slate-700 mb-2">
+              Pilih Shift *
+            </label>
+
+            <select
+              id="nama_shift"
+              name="nama_shift"
+              required
+              class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-brand-navy focus:border-brand-navy">
+
+              <option value="" disabled selected>
+                Pilih waktu shift
+              </option>
+
+              <option value="Pagi">Shift Pagi</option>
+              <option value="Siang">Shift Siang</option>
+              <option value="Sore">Shift Sore</option>
+              <option value="Malam">Shift Malam</option>
+
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-2">
+
+            <button
+              type="button"
+              onclick="tutupModalKonfirmasiBuka()"
+              class="w-full py-2.5 font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition">
+              Batal
+            </button>
 
             <button
               type="submit"
@@ -491,9 +509,9 @@ $idShift = $shiftBerjalan
               Ya, Buka Shift
             </button>
 
-          </form>
+          </div>
 
-        </div>
+        </form>
 
       </div>
     </div>

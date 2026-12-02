@@ -20,25 +20,6 @@ class ShiftModel
         );
     }
 
-    private function tentukanNamaShift(DateTimeImmutable $waktu): string
-    {
-        $jam = (int) $waktu->format('G');
-
-        if ($jam >= 6 && $jam < 12) {
-            return 'Pagi';
-        }
-
-        if ($jam >= 12 && $jam < 15) {
-            return 'Siang';
-        }
-
-        if ($jam >= 15 && $jam < 18) {
-            return 'Sore';
-        }
-
-        return 'Malam';
-    }
-
     // Mengambil shift terakhir milik akun tertentu.
     public function getShiftAktif(int $id_user): ?array
     {
@@ -116,7 +97,7 @@ class ShiftModel
         return $shift ?: null;
     }
 
-    // Membuka shift baru untuk akun yang sedang login.
+    // Membuka shift baru berdasarkan pilihan kasir.
     public function bukaShiftBaru(
         int $id_user,
         string $nama_shift = ''
@@ -125,10 +106,23 @@ class ShiftModel
             return 0;
         }
 
+        $nama_shift = trim($nama_shift);
+
+        $daftarShift = [
+            'Pagi',
+            'Siang',
+            'Sore',
+            'Malam'
+        ];
+
+        if (!in_array($nama_shift, $daftarShift, true)) {
+            return 0;
+        }
+
         try {
             $this->pdo->beginTransaction();
 
-            // Pastikan akun tersedia.
+            // Pastikan akun tersedia dan aktif.
             $stmtUser = $this->pdo->prepare("
                 SELECT id_user
                 FROM users
@@ -146,7 +140,7 @@ class ShiftModel
                 return 0;
             }
 
-            // Periksa shift aktif milik akun tersebut.
+            // Pastikan kasir belum memiliki shift aktif.
             $stmtShift = $this->pdo->prepare("
                 SELECT id_shift
                 FROM shift
@@ -166,10 +160,6 @@ class ShiftModel
 
             $waktuSekarang = $this->getWaktuIndonesia();
 
-            $namaShiftOtomatis = $this->tentukanNamaShift(
-                $waktuSekarang
-            );
-
             $sql = "
                 INSERT INTO shift (
                     nama_shift,
@@ -179,7 +169,8 @@ class ShiftModel
                     id_user,
                     total_penjualan_tunai,
                     total_penjualan_qris,
-                    total_pengeluaran
+                    total_pengeluaran,
+                    saldo_akhir
                 )
                 VALUES (
                     :nama_shift,
@@ -187,6 +178,7 @@ class ShiftModel
                     :waktu_buka,
                     'buka',
                     :id_user,
+                    0,
                     0,
                     0,
                     0
@@ -197,7 +189,7 @@ class ShiftModel
             $stmt = $this->pdo->prepare($sql);
 
             $stmt->execute([
-                ':nama_shift' => $namaShiftOtomatis,
+                ':nama_shift' => $nama_shift,
                 ':tanggal' => $waktuSekarang->format('Y-m-d'),
                 ':waktu_buka' => $waktuSekarang->format('Y-m-d H:i:s'),
                 ':id_user' => $id_user
@@ -269,7 +261,8 @@ class ShiftModel
     // Mengambil total pengeluaran operasional hari ini.
     public function getInfoOperasionalFooter(int $id_user): string
     {
-        $tanggalHariIni = $this->getWaktuIndonesia()->format('Y-m-d');
+        $tanggalHariIni = $this->getWaktuIndonesia()
+            ->format('Y-m-d');
 
         $shift = $this->getShiftKasirAktif($id_user);
 

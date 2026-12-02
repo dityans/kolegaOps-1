@@ -81,13 +81,25 @@ class DashboardController
             (string) (current_user('username') ?? 'Pegawai')
         );
 
-        // Mengambil shift terakhir dan shift aktif milik akun login.
+        // Mengambil shift aktif dan shift terakhir milik akun login.
         $shiftAktif = $this->shiftModel->getShiftKasirAktif($idUser);
         $shiftTerakhir = $this->shiftModel->getShiftAktif($idUser);
+
+        $shiftDitampilkan = $shiftAktif ?? $shiftTerakhir;
 
         $idShift = $shiftAktif
             ? (int) $shiftAktif['id_shift']
             : 0;
+
+        // Menyiapkan token pembukaan shift khusus akun yang sedang login.
+        // Token tetap sama selama belum digunakan.
+        $tokenKey = 'buka_shift_token_' . $idUser;
+
+        if (empty($_SESSION[$tokenKey])) {
+            $_SESSION[$tokenKey] = bin2hex(random_bytes(32));
+        }
+
+        $tokenBukaShift = $_SESSION[$tokenKey];
 
         $penjualanHariIni = $this->transaksiModel
             ->getStatistikHariIni();
@@ -146,6 +158,40 @@ class DashboardController
             exit;
         }
 
+        // Validasi token sekali pakai untuk mencegah request yang sama diproses ulang.
+        $tokenKey = 'buka_shift_token_' . $idUser;
+
+        $tokenDikirim = (string) ($_POST['buka_shift_token'] ?? '');
+        $tokenTersimpan = (string) ($_SESSION[$tokenKey] ?? '');
+
+        if (
+            $tokenDikirim === '' ||
+            $tokenTersimpan === '' ||
+            !hash_equals($tokenTersimpan, $tokenDikirim)
+        ) {
+            set_flash(
+                'error',
+                'Permintaan pembukaan shift sudah kedaluwarsa atau pernah diproses. Silakan muat ulang dashboard.'
+            );
+
+            header('Location: index.php?controller=dashboard&action=dashboard_pegawai');
+            exit;
+        }
+
+        // Token langsung digunakan agar tidak dapat dipakai kembali.
+        unset($_SESSION[$tokenKey]);
+
+        $namaShift = trim((string) ($_POST['nama_shift'] ?? ''));
+
+        $daftarShift = ['Pagi', 'Siang', 'Sore', 'Malam'];
+
+        if (!in_array($namaShift, $daftarShift, true)) {
+            set_flash('error', 'Silakan pilih nama shift terlebih dahulu.');
+            header('Location: index.php?controller=dashboard&action=dashboard_pegawai');
+            exit;
+        }
+
+        // Memastikan akun ini belum memiliki shift aktif.
         $shiftAktif = $this->shiftModel->getShiftKasirAktif($idUser);
 
         if ($shiftAktif !== null) {
@@ -158,15 +204,15 @@ class DashboardController
             exit;
         }
 
-        $idShiftBaru = $this->shiftModel->bukaShiftBaru($idUser);
+        $idShiftBaru = $this->shiftModel->bukaShiftBaru(
+            $idUser,
+            $namaShift
+        );
 
         if ($idShiftBaru > 0) {
-            $shiftBaru = $this->shiftModel->getShiftKasirAktif($idUser);
-            $namaShiftBaru = $shiftBaru['nama_shift'] ?? 'Shift';
-
             set_flash(
                 'success',
-                "Shift {$namaShiftBaru} berhasil dibuka."
+                "Shift {$namaShift} berhasil dibuka."
             );
         } else {
             set_flash(

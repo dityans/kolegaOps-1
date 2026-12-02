@@ -44,7 +44,10 @@
       <div class="flex items-center space-x-3">
         <a href="index.php?controller=addon&action=index" 
            class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3.5 rounded-xl font-bold text-sm transition flex items-center space-x-2 no-underline cursor-pointer border border-slate-200">
-          <span>✨ Kelola Master Add-On</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-plus preview-icon">
+            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>
+          </svg> 
+          <span>Kelola Add-On Produk</span>
         </a>
         <a href="index.php?controller=menu&action=tambah" 
            class="bg-brand-navy hover:bg-brand-lightNavy text-white px-6 py-3.5 rounded-xl font-bold text-base shadow transition flex items-center space-x-2 no-underline cursor-pointer">
@@ -56,14 +59,18 @@
     <!-- Notifikasi Flash Sukses / Error -->
     <?php if (!empty($pesanSukses)): ?>
       <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-sm flex items-center space-x-3">
-        <span>✅</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-check preview-icon">
+          <circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>
+        </svg>
         <span><?= htmlspecialchars($pesanSukses) ?></span>
       </div>
     <?php endif; ?>
 
     <?php if (!empty($pesanError)): ?>
       <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold text-sm flex items-center space-x-3">
-        <span>⚠️</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-triangle-exclamation-point preview-icon">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+        </svg>
         <span><?= htmlspecialchars($pesanError) ?></span>
       </div>
     <?php endif; ?>

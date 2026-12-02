@@ -325,7 +325,7 @@ $daftarBahan           = $daftarBahan ?? [];
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
                             <div>
                                 <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
-                                    <span>⚙️ Pengaturan Dropdown Opsi Varian</span>
+                                    <span>Pengaturan Dropdown Opsi Varian</span>
                                 </h4>
                                 <p class="text-xs text-slate-500 mt-1">
                                     Setiap grup opsi menjadi dropdown di kasir (1 pilihan per grup). Tiap opsi dapat mengikat satu atau lebih bahan baku resep dengan faktor pengali takaran.
@@ -372,7 +372,7 @@ $daftarBahan           = $daftarBahan ?? [];
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-4">
                             <div>
                                 <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
-                                    <span>✨ Pemetaan Master Add-On / Topping</span>
+                                    <span>Pemetaan Master Add-On / Topping</span>
                                 </h4>
                                 <p class="text-xs text-slate-500 mt-1">
                                     Pilih add-on yang tersedia untuk menu ini. Kasir dapat memilih lebih dari satu add-on saat pesanan dibuat.

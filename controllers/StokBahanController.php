@@ -1,19 +1,22 @@
 
 <?php
 // controllers/StokBahanController.php
-// Controller Pengelolaan Stok Bahan Baku dan Riwayat Stok KolegaOps
+// Controller Pengelolaan Stok Bahan Baku dan Stok Menu KolegaOps
 
 require_once BASE_PATH . '/models/StokBahanModel.php';
+require_once BASE_PATH . '/models/MenuModel.php';
 
 class StokBahanController
 {
     private PDO $pdo;
     private StokBahanModel $stokBahanModel;
+    private MenuModel $menuModel;
 
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
         $this->stokBahanModel = new StokBahanModel($pdo);
+        $this->menuModel = new MenuModel($pdo);
     }
 
     private function getRole(): string
@@ -32,12 +35,53 @@ class StokBahanController
 
     public function index(): void
     {
-        require_role(['super_admin', 'owner', 'admin', 'kasir', 'pegawai']);
+        require_role([
+            'super_admin',
+            'owner',
+            'admin',
+            'kasir',
+            'pegawai'
+        ]);
 
         $role = $this->getRole();
+
+        // Halaman Kasir hanya menampilkan estimasi stok menu.
+        if ($role === 'kasir' || $role === 'pegawai') {
+            $daftarMenu = $this->menuModel->getMenuDenganEstimasiStok();
+
+            $jumlahMenu = count($daftarMenu);
+            $jumlahTersedia = 0;
+            $jumlahMenipis = 0;
+            $jumlahHabis = 0;
+
+            foreach ($daftarMenu as $menu) {
+                $status = $menu['status_ketersediaan'] ?? '';
+
+                if ($status === 'Tersedia') {
+                    $jumlahTersedia++;
+                } elseif ($status === 'Stok Menipis') {
+                    $jumlahMenipis++;
+                } elseif ($status === 'Habis') {
+                    $jumlahHabis++;
+                }
+            }
+
+            $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
+
+            $pesanSuccess = get_flash('success');
+            $pesanError = get_flash('error');
+
+            $pesanSukses = $pesanSuccess;
+
+            require BASE_PATH . '/views/pegawai/stok.php';
+            return;
+        }
+
+        // Data stok bahan baku khusus halaman pengelola.
         $idUser = (int) current_user('id_user');
 
         $daftarStok = $this->stokBahanModel->getAllStok();
+
         $jumlahStokKritis = $this->stokBahanModel->getStokKritisCount();
         $daftarStokKritis = $this->stokBahanModel->getDaftarStokKritis();
 
@@ -65,11 +109,6 @@ class StokBahanController
             'tanggal' => $_GET['tanggal_riwayat'] ?? ''
         ];
 
-        // Riwayat kasir hanya menampilkan aktivitas akun yang sedang login.
-        if ($role === 'kasir' || $role === 'pegawai') {
-            $filterRiwayat['user_id'] = $idUser > 0 ? $idUser : -1;
-        }
-
         $riwayatStok = $this->stokBahanModel->getRiwayatStok(
             $filterRiwayat
         );
@@ -89,11 +128,7 @@ class StokBahanController
         $pesanError = get_flash('error');
         $pesanSukses = $pesanSuccess;
 
-        if ($this->isPengelola()) {
-            require BASE_PATH . '/views/admin/stok.php';
-        } else {
-            require BASE_PATH . '/views/pegawai/stok.php';
-        }
+        require BASE_PATH . '/views/admin/stok.php';
     }
 
     public function tambah(): void
@@ -127,15 +162,9 @@ class StokBahanController
         require BASE_PATH . '/views/admin/tambah-stok.php';
     }
 
-    /**
-     * Memperbarui stok.
-     * Super Admin, Owner, Admin, dan Kasir diperbolehkan.
-     */
-   public function update($id = null)
-{
-    require_role(['super_admin', 'owner', 'admin']);
-
-    // Lanjutkan isi method update() yang sudah ada.
+    public function update($id = null): void
+    {
+        require_role(['super_admin', 'owner', 'admin']);
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (
@@ -269,12 +298,7 @@ class StokBahanController
         $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
         $pesanError = get_flash('error');
 
-        // Pisahkan halaman update kasir dari halaman pengelola.
-        if ($this->isPengelola()) {
-            require BASE_PATH . '/views/admin/update-stok.php';
-        } else {
-            require BASE_PATH . '/views/pegawai/update-stok.php';
-        }
+        require BASE_PATH . '/views/admin/update-stok.php';
     }
 
     public function hapus($id = null): void

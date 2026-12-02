@@ -2,7 +2,6 @@
 <?php
 // models/UserModel.php
 // Model Pengguna untuk KolegaOps POS Warkop
-// Role: super_admin, admin, kasir
 
 class UserModel
 {
@@ -13,15 +12,9 @@ class UserModel
         $this->pdo = $pdo;
     }
 
-    // -------------------------------------------------------------------------
-    // 1. Normalisasi Role
-    // -------------------------------------------------------------------------
-
     private function normalizeRole(string $role): string
     {
-        $role = strtolower(trim($role));
-
-        return $role;
+        return strtolower(trim($role));
     }
 
     private function isValidRole(string $role): bool
@@ -41,10 +34,6 @@ class UserModel
             true
         );
     }
-
-    // -------------------------------------------------------------------------
-    // 2. Mengambil Data Pengguna untuk Login
-    // -------------------------------------------------------------------------
 
     public function findByUsername(string $username): ?array
     {
@@ -71,10 +60,6 @@ class UserModel
 
         return $user ?: null;
     }
-
-    // -------------------------------------------------------------------------
-    // 3. Mengambil Pengguna Berdasarkan ID
-    // -------------------------------------------------------------------------
 
     public function findById(int $id_user): ?array
     {
@@ -106,10 +91,6 @@ class UserModel
         return $this->findById($id);
     }
 
-    // -------------------------------------------------------------------------
-    // 4. Mengambil Seluruh Pengguna
-    // -------------------------------------------------------------------------
-
     public function getAll(): array
     {
         $sql = "
@@ -129,19 +110,10 @@ class UserModel
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // -------------------------------------------------------------------------
-    // 5. Mengambil Daftar Akun untuk Halaman Kelola Akun
-    // -------------------------------------------------------------------------
-
     /**
      * Mengambil daftar akun untuk halaman Kelola Akun.
-     * Hanya Super Admin dan Owner yang berhak mengakses fitur ini.
-     *
-     * Super Admin:
-     * - Melihat akun Super Admin, Owner, Admin, dan Kasir.
-     *
-     * Owner:
-     * - Melihat akun Super Admin, Owner, Admin, dan Kasir.
+     * Setiap akun hanya ditampilkan satu kali.
+     * Status shift mengambil shift aktif, atau shift terbaru hari ini.
      */
     public function getAllUsers(?string $viewerRole = null): array
     {
@@ -150,16 +122,6 @@ class UserModel
         if (!in_array($viewerRole, ['super_admin', 'owner'], true)) {
             return [];
         }
-
-        $where = "
-            WHERE LOWER(u.role) IN (
-                'super_admin',
-                'owner',
-                'admin',
-                'kasir',
-                'pegawai'
-            )
-        ";
 
         $sql = "
             SELECT
@@ -194,20 +156,40 @@ class UserModel
                 CASE
                     WHEN LOWER(u.role) IN ('super_admin', 'owner', 'admin')
                         THEN '—'
-                    WHEN s.id_shift IS NOT NULL AND s.status = 'buka'
+                    WHEN LOWER(COALESCE(s.status, '')) = 'buka'
                         THEN s.nama_shift || ' · Aktif'
-                    WHEN s.id_shift IS NOT NULL AND s.status = 'tutup'
+                    WHEN LOWER(COALESCE(s.status, '')) = 'tutup'
                         THEN s.nama_shift || ' · Ditutup'
                     ELSE '—'
                 END AS shift
 
             FROM users u
 
-            LEFT JOIN shift s
-                ON u.id_user = s.id_user
-                AND s.tanggal = CURRENT_DATE
+            LEFT JOIN LATERAL (
+                SELECT
+                    sh.id_shift,
+                    sh.nama_shift,
+                    sh.status
+                FROM shift sh
+                WHERE sh.id_user = u.id_user
+                  AND sh.tanggal = CURRENT_DATE
+                ORDER BY
+                    CASE
+                        WHEN LOWER(sh.status) = 'buka' THEN 0
+                        ELSE 1
+                    END,
+                    sh.waktu_buka DESC,
+                    sh.id_shift DESC
+                LIMIT 1
+            ) s ON TRUE
 
-            {$where}
+            WHERE LOWER(u.role) IN (
+                'super_admin',
+                'owner',
+                'admin',
+                'kasir',
+                'pegawai'
+            )
 
             ORDER BY
                 CASE
@@ -224,10 +206,6 @@ class UserModel
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // -------------------------------------------------------------------------
-    // 6. Memeriksa Hak Akses untuk Membuat Akun
-    // -------------------------------------------------------------------------
-
     private function canManageRole(string $actorRole, string $targetRole): bool
     {
         $actorRole = $this->normalizeRole($actorRole);
@@ -243,10 +221,6 @@ class UserModel
 
         return false;
     }
-
-    // -------------------------------------------------------------------------
-    // 7. Menyimpan Akun Baru
-    // -------------------------------------------------------------------------
 
     public function simpanUser(array $data, string $actorRole)
     {
@@ -313,16 +287,11 @@ class UserModel
         }
     }
 
-    // -------------------------------------------------------------------------
-    // 8. Memeriksa Target Akun yang Akan Diubah
-    // -------------------------------------------------------------------------
-
     private function canManageTarget(
         int $targetId,
         string $actorRole,
         string $newRole
     ): bool {
-
         $actorRole = $this->normalizeRole($actorRole);
         $newRole = $this->normalizeRole($newRole);
 
@@ -334,7 +303,6 @@ class UserModel
 
         $targetRole = $this->normalizeRole($target['role'] ?? '');
 
-        // Semua akun Super Admin dilindungi dan tidak dapat diubah lewat form ini
         if ($targetRole === 'super_admin') {
             return false;
         }
@@ -352,16 +320,11 @@ class UserModel
         return false;
     }
 
-    // -------------------------------------------------------------------------
-    // 9. Memperbarui Akun Pengguna
-    // -------------------------------------------------------------------------
-
     public function updateUser(
         int $id,
         array $data,
         string $actorRole
     ): bool {
-
         if ($id <= 0) {
             return false;
         }
@@ -443,10 +406,6 @@ class UserModel
         }
     }
 
-    // -------------------------------------------------------------------------
-    // 10. Menghapus Akun Pengguna
-    // -------------------------------------------------------------------------
-
     public function hapusUser(int $id, string $actorRole): bool
     {
         if ($id <= 0) {
@@ -462,7 +421,6 @@ class UserModel
 
         $targetRole = $this->normalizeRole($target['role'] ?? '');
 
-        // Semua akun Super Admin tidak boleh dihapus.
         if ($targetRole === 'super_admin') {
             return false;
         }
@@ -471,7 +429,10 @@ class UserModel
             return false;
         }
 
-        if ($actorRole === 'owner' && !in_array($targetRole, ['admin', 'kasir'], true)) {
+        if (
+            $actorRole === 'owner'
+            && !in_array($targetRole, ['admin', 'kasir'], true)
+        ) {
             return false;
         }
 

@@ -237,39 +237,92 @@ class MenuModel
 
     /**
      * Mengambil katalog produk aktif untuk POS kasir.
+     *
+     * Ketersediaan menu diperiksa otomatis:
+     * - Menu dengan resep: semua bahan harus mencukupi satu porsi.
+     * - Menu tanpa resep: stok_menu harus tersedia.
+     *
+     * Pengecekan dilakukan langsung dari database.
      */
     public function getAll(): array
     {
         $sql = "
             SELECT
-                id_menu AS id,
-                nama_menu AS nama,
-                kategori,
-                harga,
-                hpp,
-                stok_menu AS stok,
-                status,
-                gambar
-            FROM menu
-            WHERE LOWER(status) IN ('aktif', 'tersedia')
+                m.id_menu AS id,
+                m.nama_menu AS nama,
+                m.kategori,
+                m.harga,
+                m.hpp,
+                m.stok_menu AS stok,
+                m.status,
+                m.gambar,
+
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM resep r
+                        WHERE r.id_menu = m.id_menu
+                    ) THEN
+                        NOT EXISTS (
+                            SELECT 1
+                            FROM resep r
+                            LEFT JOIN bahan_baku b
+                                ON b.id_bahan = r.id_bahan
+                            WHERE r.id_menu = m.id_menu
+                              AND (
+                                  b.id_bahan IS NULL
+                                  OR COALESCE(b.stok_bahan, 0)
+                                     < COALESCE(r.jumlah_pemakaian, 0)
+                              )
+                        )
+                    ELSE
+                        (
+                            m.stok_menu IS NULL
+                            OR m.stok_menu > 0
+                        )
+                END AS stok_cukup
+
+            FROM menu m
+
+            WHERE LOWER(TRIM(m.status)) IN ('aktif', 'tersedia')
+
             ORDER BY
                 CASE
-                    WHEN kategori ILIKE '%kopi%' THEN 1
-                    WHEN kategori ILIKE '%milk%' THEN 2
-                    WHEN kategori ILIKE '%hot%'
-                      OR kategori ILIKE '%ice%'
-                      OR kategori ILIKE '%teh%'
-                      OR kategori ILIKE '%minuman%' THEN 3
-                    WHEN kategori ILIKE '%snack%'
-                      OR kategori ILIKE '%camilan%' THEN 4
-                    WHEN kategori ILIKE '%nakam%'
-                      OR kategori ILIKE '%makanan%' THEN 5
+                    WHEN m.kategori ILIKE '%kopi%' THEN 1
+                    WHEN m.kategori ILIKE '%milk%' THEN 2
+                    WHEN m.kategori ILIKE '%hot%'
+                      OR m.kategori ILIKE '%ice%'
+                      OR m.kategori ILIKE '%teh%'
+                      OR m.kategori ILIKE '%minuman%' THEN 3
+                    WHEN m.kategori ILIKE '%snack%'
+                      OR m.kategori ILIKE '%camilan%' THEN 4
+                    WHEN m.kategori ILIKE '%nakam%'
+                      OR m.kategori ILIKE '%makanan%' THEN 5
                     ELSE 6
                 END,
-                nama_menu ASC
+                m.nama_menu ASC
         ";
 
-        return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as &$row) {
+            // PostgreSQL dapat mengembalikan boolean sebagai t atau f.
+            $tersedia = in_array(
+                $row['stok_cukup'],
+                [true, 1, '1', 't', 'true'],
+                true
+            );
+
+            $row['stok_cukup'] = $tersedia;
+            $row['tersedia'] = $tersedia;
+            $row['status_ketersediaan'] = $tersedia
+                ? 'Tersedia'
+                : 'SOLD OUT';
+        }
+
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -287,21 +340,108 @@ class MenuModel
         return $this->pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
     }
 
-    // =====================================================
+    /**
+     * Mengambil daftar menu aktif beserta estimasi jumlah porsi.
+     *
+     * Menu dengan resep dihitung berdasarkan bahan yang
+     * paling membatasi jumlah porsi.
+     *
+     * Menu tanpa resep menggunakan stok_menu.
+     * Jika stok_menu NULL, stok dianggap tidak dibatasi.
+     */
+    public function getMenuDenganEstimasiStok(): array
+    {
+        $sql = "
+            SELECT
+                m.id_menu AS id,
+                m.nama_menu AS nama,
+                m.kategori,
+                m.harga,
+                m.status,
+
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM resep r
+                        WHERE r.id_menu = m.id_menu
+                    ) THEN
+                        COALESCE(
+                            (
+                                SELECT MIN(
+                                    CASE
+                                        WHEN COALESCE(r.jumlah_pemakaian, 0) > 0
+                                         AND b.id_bahan IS NOT NULL
+                                        THEN FLOOR(
+                                            COALESCE(b.stok_bahan, 0)
+                                            / r.jumlah_pemakaian
+                                        )
+                                        ELSE 0
+                                    END
+                                )
+                                FROM resep r
+                                LEFT JOIN bahan_baku b
+                                    ON b.id_bahan = r.id_bahan
+                                WHERE r.id_menu = m.id_menu
+                            ),
+                            0
+                        )
+                    ELSE
+                        CASE
+                            WHEN m.stok_menu IS NULL THEN NULL
+                            ELSE GREATEST(m.stok_menu, 0)
+                        END
+                END AS estimasi_stok
+
+            FROM menu m
+
+            WHERE LOWER(TRIM(m.status)) IN ('aktif', 'tersedia')
+
+            ORDER BY
+                CASE
+                    WHEN m.kategori ILIKE '%kopi%' THEN 1
+                    WHEN m.kategori ILIKE '%milk%' THEN 2
+                    WHEN m.kategori ILIKE '%hot%'
+                      OR m.kategori ILIKE '%ice%'
+                      OR m.kategori ILIKE '%teh%'
+                      OR m.kategori ILIKE '%minuman%' THEN 3
+                    WHEN m.kategori ILIKE '%snack%'
+                      OR m.kategori ILIKE '%camilan%' THEN 4
+                    WHEN m.kategori ILIKE '%makanan%' THEN 5
+                    ELSE 6
+                END,
+                m.nama_menu ASC
+        ";
+
+        $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as &$row) {
+            $estimasi = $row['estimasi_stok'] !== null
+                ? max(0, (int) $row['estimasi_stok'])
+                : null;
+
+            $row['estimasi_stok'] = $estimasi;
+            $row['stok_cukup'] = $estimasi === null || $estimasi > 0;
+
+            if ($estimasi === null) {
+                $row['status_ketersediaan'] = 'Tersedia';
+            } elseif ($estimasi <= 0) {
+                $row['status_ketersediaan'] = 'Habis';
+            } elseif ($estimasi <= 5) {
+                $row['status_ketersediaan'] = 'Stok Menipis';
+            } else {
+                $row['status_ketersediaan'] = 'Tersedia';
+            }
+        }
+
+        unset($row);
+
+        return $rows;
+    }
+
     // PENGELOLAAN KUSTOMISASI PRODUK
-    // =====================================================
 
     /**
      * Mengambil kelompok kustomisasi beserta pilihan-pilihannya.
-     *
-     * Contoh:
-     * Level Gula
-     * - Normal
-     * - Less Sugar
-     * - No Sugar
-     *
-     * @param int $idMenu ID produk
-     * @param bool $hanyaAktif Filter kelompok dan pilihan aktif
      */
     public function getKustomisasiByMenu(
         int $idMenu,
@@ -573,7 +713,6 @@ class MenuModel
 
     /**
      * Menghapus kelompok kustomisasi.
-     * Pilihan di dalamnya ikut terhapus melalui ON DELETE CASCADE.
      */
     public function hapusKelompokKustomisasi(
         int $idOpsi,
@@ -634,12 +773,10 @@ class MenuModel
         }
     }
 
-    // =====================================================
-    // FITUR BARU: MENU_OPSI, MENU_OPSI_BAHAN & MENU_ADDON
-    // =====================================================
+    // FITUR MENU_OPSI, MENU_OPSI_BAHAN & MENU_ADDON
 
     /**
-     * Mengambil seluruh grup opsi dan pilihan beserta bahan terikat untuk 1 menu.
+     * Mengambil seluruh grup opsi dan pilihan beserta bahan terikat.
      */
     public function getOpsiVarianByMenu(int $idMenu): array
     {
@@ -685,7 +822,10 @@ class MenuModel
                     'id_opsi' => $idOpsi,
                     'nama_opsi' => $r['nama_opsi'],
                     'tambahan_harga' => (float) $r['tambahan_harga'],
-                    'is_default' => filter_var($r['is_default'], FILTER_VALIDATE_BOOLEAN),
+                    'is_default' => filter_var(
+                        $r['is_default'],
+                        FILTER_VALIDATE_BOOLEAN
+                    ),
                     'bahan' => [],
                 ];
             }
@@ -702,6 +842,7 @@ class MenuModel
         }
 
         $hasil = [];
+
         foreach ($grupMap as $grupData) {
             $grupData['opsi'] = array_values($grupData['opsi']);
             $hasil[] = $grupData;
@@ -715,10 +856,19 @@ class MenuModel
      */
     public function getMenuAddonIds(int $idMenu): array
     {
-        $sql = "SELECT id_addon FROM menu_addon WHERE id_menu = :id_menu";
+        $sql = "
+            SELECT id_addon
+            FROM menu_addon
+            WHERE id_menu = :id_menu
+        ";
+
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':id_menu' => $idMenu]);
-        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+        return array_map(
+            'intval',
+            $stmt->fetchAll(PDO::FETCH_COLUMN)
+        );
     }
 
     /**
@@ -737,10 +887,12 @@ class MenuModel
             FROM menu_opsi mo
             ORDER BY mo.id_menu ASC, mo.grup_opsi ASC, mo.id_opsi ASC
         ";
+
         $stmt = $this->pdo->query($sql);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $result = [];
+
         foreach ($rows as $r) {
             $idMenu = (int) $r['id_menu'];
             $grup = $r['grup_opsi'];
@@ -748,6 +900,7 @@ class MenuModel
             if (!isset($result[$idMenu])) {
                 $result[$idMenu] = [];
             }
+
             if (!isset($result[$idMenu][$grup])) {
                 $result[$idMenu][$grup] = [
                     'grup_opsi' => $grup,
@@ -759,11 +912,15 @@ class MenuModel
                 'id_opsi' => (int) $r['id_opsi'],
                 'nama_opsi' => $r['nama_opsi'],
                 'tambahan_harga' => (float) $r['tambahan_harga'],
-                'is_default' => filter_var($r['is_default'], FILTER_VALIDATE_BOOLEAN)
+                'is_default' => filter_var(
+                    $r['is_default'],
+                    FILTER_VALIDATE_BOOLEAN
+                )
             ];
         }
 
         $final = [];
+
         foreach ($result as $mId => $grups) {
             $final[$mId] = array_values($grups);
         }
@@ -772,7 +929,7 @@ class MenuModel
     }
 
     /**
-     * Mengambil seluruh add-on aktif yang dipetakan ke menu untuk POS kasir.
+     * Mengambil seluruh add-on aktif yang dipetakan ke menu untuk POS.
      */
     public function getAllAddonsForPOS(): array
     {
@@ -788,8 +945,10 @@ class MenuModel
                 b.satuan,
                 b.stok_bahan,
                 CASE
-                    WHEN a.id_bahan IS NULL OR a.jumlah_pemakaian <= 0 THEN TRUE
-                    WHEN b.stok_bahan IS NOT NULL AND b.stok_bahan >= a.jumlah_pemakaian THEN TRUE
+                    WHEN a.id_bahan IS NULL
+                      OR a.jumlah_pemakaian <= 0 THEN TRUE
+                    WHEN b.stok_bahan IS NOT NULL
+                      AND b.stok_bahan >= a.jumlah_pemakaian THEN TRUE
                     ELSE FALSE
                 END AS stok_cukup
             FROM menu_addon ma
@@ -803,8 +962,10 @@ class MenuModel
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $result = [];
+
         foreach ($rows as $r) {
             $idMenu = (int) $r['id_menu'];
+
             if (!isset($result[$idMenu])) {
                 $result[$idMenu] = [];
             }
@@ -813,12 +974,20 @@ class MenuModel
                 'id_addon' => (int) $r['id_addon'],
                 'nama_addon' => $r['nama_addon'],
                 'harga' => (float) $r['harga'],
-                'id_bahan' => $r['id_bahan'] ? (int) $r['id_bahan'] : null,
+                'id_bahan' => $r['id_bahan']
+                    ? (int) $r['id_bahan']
+                    : null,
                 'jumlah_pemakaian' => (float) $r['jumlah_pemakaian'],
                 'nama_bahan' => $r['nama_bahan'],
                 'satuan' => $r['satuan'],
-                'stok_bahan' => $r['stok_bahan'] !== null ? (float) $r['stok_bahan'] : null,
-                'stok_cukup' => filter_var($r['stok_cukup'], FILTER_VALIDATE_BOOLEAN)
+                'stok_bahan' => $r['stok_bahan'] !== null
+                    ? (float) $r['stok_bahan']
+                    : null,
+                'stok_cukup' => in_array(
+                    $r['stok_cukup'],
+                    [true, 1, '1', 't', 'true'],
+                    true
+                )
             ];
         }
 

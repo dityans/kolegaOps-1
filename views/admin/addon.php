@@ -138,7 +138,7 @@
             <?php if (empty($daftarAddon)): ?>
               <tr id="emptyRow">
                 <td colspan="6" class="py-12 text-center text-slate-400">
-                  <span class="text-4xl block mb-2">✨</span>
+                  <span class="text-4xl block mb-2"></span>
                   <p class="font-bold text-slate-600">Belum ada Master Add-On</p>
                   <p class="text-xs text-slate-400 mt-1">Klik tombol "+ Tambah Add-On" untuk menambahkan topping / varian ekstra.</p>
                 </td>
@@ -164,7 +164,7 @@
                     <?php if ($hasBahan): ?>
                       <div class="flex items-center space-x-2">
                         <span class="bg-blue-50 text-blue-700 font-semibold px-2.5 py-1 rounded-lg text-xs border border-blue-200">
-                          📦 <?= htmlspecialchars($a['nama_bahan']) ?>
+                          <?= htmlspecialchars($a['nama_bahan']) ?>
                         </span>
                         <?php if (isset($a['stok_bahan'])): ?>
                           <span class="text-xs text-slate-400">
@@ -310,7 +310,7 @@
   <div id="modalHapus" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-6 text-center">
       <div class="h-12 w-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4 text-xl">
-        🗑️
+        !
       </div>
       <h3 class="font-extrabold text-slate-900 text-base mb-1">Hapus Master Add-On?</h3>
       <p class="text-xs text-slate-500 mb-6">

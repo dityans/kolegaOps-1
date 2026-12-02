@@ -1,4 +1,3 @@
-
 <?php
 // views/pegawai/kasir.php
 // Tampilan Point of Sales (POS) Kasir KolegaOps
@@ -66,18 +65,18 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
   <main class="flex-1 p-6 overflow-y-auto min-h-screen flex flex-col">
 
-    <div class="bg-white px-6 py-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex justify-between items-center">
+    <!-- Header POS -->
+    <div class="bg-white px-6 py-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex justify-between items-center text-sm">
       <div class="font-medium">
         <span class="font-bold text-slate-900">
           <?= htmlspecialchars($namaKasirLabel ?? 'Kasir') ?>
           <?php if ($shiftBerjalan): ?>
-            Shift <?= htmlspecialchars($namaShift ?? '') ?>
+            Shift <?= htmlspecialchars($namaShift) ?>
           <?php else: ?>
             POS Kasir
           <?php endif; ?>
         </span>
-        <span class="text-slate-400 mx-1">•</span>
-        <?= htmlspecialchars($tanggalTeks ?? date('d M Y')) ?>
+        • <?= htmlspecialchars($tanggalTeks ?? date('d M Y')) ?>
       </div>
 
       <?php if ($shiftBerjalan): ?>
@@ -133,7 +132,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
       class="flex-1 <?= !$shiftBerjalan ? 'opacity-50 grayscale pointer-events-none select-none' : '' ?>"
       <?= !$shiftBerjalan ? 'inert aria-disabled="true"' : '' ?>>
 
-      <div class="grid grid-cols-12 gap-6 min-h-[calc(100vh-150px)]">
+      <div class="grid grid-cols-12 gap-6 h-full">
 
         <!-- ============================================
              KOLOM KIRI: Katalog Menu
@@ -145,15 +144,15 @@ $shiftBerjalan = !empty($shiftBerjalan);
             <input
               type="text"
               id="searchInput"
-              oninput="filterMenu()"
+              onkeyup="filterMenu()"
               placeholder="Cari nama menu..."
               <?= !$shiftBerjalan ? 'disabled' : '' ?>
-              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pl-11 text-sm focus:outline-none focus:ring-2 focus:ring-brand-navy shadow-sm">
+              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm pl-11 focus:outline-none focus:ring-2 focus:ring-brand-navy shadow-sm">
 
-            <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"/>
+            <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400 text-base">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m21 21-4.34-4.34"/>
+                <circle cx="11" cy="11" r="8"/>
               </svg>
             </span>
           </div>
@@ -187,6 +186,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
                 </button>
               <?php endforeach; ?>
             <?php endif; ?>
+
           </div>
 
           <!-- Grid Menu -->
@@ -195,7 +195,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
             id="menuGrid">
           </div>
 
-        </section>
+        </div>
 
         <!-- ============================================
               KOLOM KANAN: Panel Keranjang
@@ -259,7 +259,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
             </button>
 
           </div>
-        </section>
+        </div>
 
       </div>
     </div>
@@ -278,26 +278,11 @@ $shiftBerjalan = !empty($shiftBerjalan);
         <!-- Header -->
         <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
           <div>
-            <span id="modalMenuKategori" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              Kategori
-            </span>
-
-            <h3 id="modalMenuNama" class="font-extrabold text-slate-900 text-lg leading-tight">
-              Nama Menu
-            </h3>
-
-            <p id="modalMenuHarga" class="text-xs font-bold text-brand-navy mt-0.5">
-              Rp 0
-            </p>
+            <span id="modalMenuKategori" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kategori</span>
+            <h3 id="modalMenuNama" class="font-extrabold text-slate-900 text-lg leading-tight">Nama Menu</h3>
+            <p id="modalMenuHarga" class="text-xs font-bold text-brand-navy mt-0.5">Rp 0</p>
           </div>
-
-          <button
-            type="button"
-            onclick="tutupModalKustomisasi()"
-            class="text-slate-400 hover:text-slate-600 text-2xl font-bold p-1"
-            aria-label="Tutup modal">
-            &times;
-          </button>
+          <button type="button" onclick="tutupModalKustomisasi()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold cursor-pointer p-1">&times;</button>
         </div>
 
         <!-- Body Scrollable -->
@@ -309,6 +294,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
           <div id="modalOpsiContainer" class="space-y-4"></div>
           <div id="modalAddonContainer" class="space-y-3"></div>
 
+          <!-- Catatan Item -->
           <div>
             <label for="modalCatatanItem" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
               Catatan Khusus Item (Opsional)
@@ -318,9 +304,9 @@ $shiftBerjalan = !empty($shiftBerjalan);
                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-navy"></textarea>
           </div>
 
+          <!-- Qty Selector -->
           <div class="flex items-center justify-between pt-3 border-t border-slate-100">
             <span class="text-xs font-bold text-slate-700">Jumlah Pesanan</span>
-
             <div class="flex items-center space-x-3">
               <button type="button" onclick="ubahModalQty(-1)"
                       class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base flex items-center justify-center cursor-pointer transition">-</button>
@@ -329,23 +315,14 @@ $shiftBerjalan = !empty($shiftBerjalan);
                       class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base flex items-center justify-center cursor-pointer transition">+</button>
             </div>
           </div>
-
         </div>
 
         <!-- Footer -->
         <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <div>
-            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">
-              Subtotal
-            </p>
-
-            <p
-              id="modalSubtotalLive"
-              class="text-lg font-extrabold text-brand-navy">
-              Rp 0
-            </p>
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Subtotal</p>
+            <p id="modalSubtotalLive" class="text-lg font-extrabold text-brand-navy">Rp 0</p>
           </div>
-
           <div class="flex items-center space-x-2">
             <button type="button" onclick="tutupModalKustomisasi()"
                     class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-white transition cursor-pointer">
@@ -676,61 +653,117 @@ $shiftBerjalan = !empty($shiftBerjalan);
     }
 
     // ─── RENDER KATALOG MENU ─────────────────────────────
-    function renderMenu() {
-      const grid   = document.getElementById('menuGrid');
-      const search = document.getElementById('searchInput').value.toLowerCase().trim();
+    function menuStokCukup(item) {
+  const statusStok = item.stok_cukup;
 
-      grid.innerHTML = '';
+  // Jika field tidak tersedia, jangan langsung menganggap menu habis.
+  if (statusStok === undefined || statusStok === null) {
+    return true;
+  }
 
-      const filtered = menuData.filter(item => {
-        const nama   = (item.nama || item.nama_menu || '').toLowerCase();
-        const kat    = item.kategori || '';
-        const matchCat    = currentCategory === 'Semua' || kat.toLowerCase() === currentCategory.toLowerCase();
-        const matchSearch = nama.includes(search);
-        return matchCat && matchSearch;
-      });
+  return !(
+    statusStok === false ||
+    statusStok === 0 ||
+    statusStok === '0' ||
+    statusStok === 'f' ||
+    statusStok === 'false'
+  );
+}
+    // Render katalog menu
+function renderMenu() {
+  const grid = document.getElementById('menuGrid');
+  const search = document.getElementById('searchInput').value.toLowerCase().trim();
 
-      if (filtered.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-3 text-center py-12 text-slate-400">
-            <span class="text-4xl">☕</span>
-            <p class="text-xs font-semibold mt-2">Tidak ada menu yang sesuai</p>
-          </div>`;
-        return;
-      }
+  grid.innerHTML = '';
 
-      filtered.forEach(item => {
-        const itemId   = parseInt(item.id || item.id_menu, 10);
-        const itemNama = item.nama || item.nama_menu;
-        const itemKat  = item.kategori || 'Umum';
-        const itemHarga = parseFloat(item.harga) || 0;
+  const filtered = menuData.filter(item => {
+    const nama = (item.nama || item.nama_menu || '').toLowerCase();
+    const kat = item.kategori || '';
 
-        const hasKustomisasi = (mapOpsiMenu[itemId]?.length > 0) || (mapAddonMenu[itemId]?.length > 0);
+    const matchCat = currentCategory === 'Semua' ||
+      kat.toLowerCase() === currentCategory.toLowerCase();
 
-        const card = document.createElement('div');
-        card.className = 'bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-brand-navy hover:shadow-md transition cursor-pointer relative';
-        card.onclick = () => bukaModalKustomisasi(itemId);
+    const matchSearch = nama.includes(search);
 
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">${escapeHtml(itemKat)}</span>
-              ${hasKustomisasi ? `<span class="bg-blue-50 text-brand-navy border border-blue-200 text-[10px] font-bold px-1.5 py-0.5 rounded-md">Varian/Add-on</span>` : ''}
-            </div>
-            <h4 class="font-bold text-slate-900 text-sm mt-1 leading-snug">${escapeHtml(itemNama)}</h4>
-          </div>
-          <div class="mt-4 flex items-center justify-between">
-            <span class="text-sm font-extrabold text-brand-navy">${formatRupiah(itemHarga)}</span>
-            <button type="button"
-              onclick="event.stopPropagation(); bukaModalKustomisasi(${itemId})"
-              class="h-8 w-8 rounded-lg bg-slate-100 hover:bg-brand-navy hover:text-white flex items-center justify-center text-sm font-bold transition">
-              ＋
-            </button>
-          </div>`;
+    return matchCat && matchSearch;
+  });
 
-        grid.appendChild(card);
-      });
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-3 text-center py-12 text-slate-400">
+        <span class="text-4xl">☕</span>
+        <p class="text-xs font-semibold mt-2">Tidak ada menu yang sesuai</p>
+      </div>`;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const itemId = parseInt(item.id || item.id_menu, 10);
+    const itemNama = item.nama || item.nama_menu;
+    const itemKat = item.kategori || 'Umum';
+    const itemHarga = parseFloat(item.harga) || 0;
+
+    const tersedia = menuStokCukup(item);
+
+    const hasKustomisasi =
+      (mapOpsiMenu[itemId]?.length > 0) ||
+      (mapAddonMenu[itemId]?.length > 0);
+
+    const card = document.createElement('div');
+
+    card.className = tersedia
+      ? 'bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:border-brand-navy hover:shadow-md transition cursor-pointer relative'
+      : 'bg-slate-100 p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between relative opacity-75 cursor-not-allowed';
+
+    if (tersedia) {
+      card.onclick = () => bukaModalKustomisasi(itemId);
     }
+
+    card.innerHTML = `
+      <div>
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+            ${escapeHtml(itemKat)}
+          </span>
+
+          ${
+            !tersedia
+              ? `<span class="bg-red-100 text-red-600 border border-red-200 text-[10px] font-extrabold px-2 py-1 rounded-md">
+                   SOLD OUT
+                 </span>`
+              : hasKustomisasi
+                ? `<span class="bg-blue-50 text-brand-navy border border-blue-200 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                     Varian/Add-on
+                   </span>`
+                : ''
+          }
+        </div>
+
+        <h4 class="font-bold ${tersedia ? 'text-slate-900' : 'text-slate-500'} text-sm mt-1 leading-snug">
+          ${escapeHtml(itemNama)}
+        </h4>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between">
+        <span class="text-sm font-extrabold ${tersedia ? 'text-brand-navy' : 'text-slate-400'}">
+          ${formatRupiah(itemHarga)}
+        </span>
+
+        <button
+          type="button"
+          ${tersedia ? `onclick="event.stopPropagation(); bukaModalKustomisasi(${itemId})"` : 'disabled'}
+          class="h-8 w-8 rounded-lg flex items-center justify-center text-sm font-bold transition ${
+            tersedia
+              ? 'bg-slate-100 hover:bg-brand-navy hover:text-white text-slate-700 cursor-pointer'
+              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+          }">
+          ＋
+        </button>
+      </div>`;
+
+    grid.appendChild(card);
+  });
+}
 
     function setCategory(cat, btn) {
       if (!shiftBerjalan) return;
@@ -749,10 +782,15 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
     // ─── MODAL KUSTOMISASI ────────────────────────────────
     function bukaModalKustomisasi(id) {
-      if (!shiftBerjalan) return;
+  if (!shiftBerjalan) return;
 
-      const item = menuData.find(m => parseInt(m.id || m.id_menu, 10) === id);
-      if (!item) return;
+  const item = menuData.find(m => parseInt(m.id || m.id_menu, 10) === id);
+  if (!item) return;
+
+  if (!menuStokCukup(item)) {
+    alert('Menu sedang habis karena stok bahan baku tidak mencukupi.');
+    return;
+  }
 
       modalActiveItem = item;
       modalQty        = 1;
@@ -825,7 +863,6 @@ $shiftBerjalan = !empty($shiftBerjalan);
           div.appendChild(listDiv);
           opsiContainer.appendChild(div);
         });
-
         opsiContainer.classList.remove('hidden');
       } else {
         opsiContainer.classList.add('hidden');
@@ -837,28 +874,18 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
       if (addonList.length > 0) {
         const header = document.createElement('div');
-
         header.className = 'flex justify-between items-center mb-1';
-        header.innerHTML = `
-          <span class="text-xs font-bold text-slate-700">Add-On / Topping</span>
-          <span class="text-[11px] text-slate-400">Bisa pilih lebih dari satu</span>
-        `;
-
+        header.innerHTML = `<span class="text-xs font-bold text-slate-700">Add-On / Topping Tambahan</span><span class="text-[11px] text-slate-400">(Bisa pilih lebih dari 1)</span>`;
         addonContainer.appendChild(header);
 
         const listDiv = document.createElement('div');
         listDiv.className = 'grid grid-cols-1 gap-2';
 
         addonList.forEach(addon => {
-          const stokCukup = addon.stok_cukup !== false &&
-            addon.stok_cukup !== 0 &&
-            addon.stok_cukup !== '0';
-
+          const isStokCukup = addon.stok_cukup !== false;
           const label = document.createElement('label');
-
-          label.className = `
-            flex items-center justify-between p-3 rounded-xl border transition
-            ${stokCukup
+          label.className = `flex items-center justify-between p-3 rounded-xl border transition ${
+            isStokCukup
               ? 'bg-slate-50 border-slate-200 hover:border-brand-navy cursor-pointer'
               : 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed'
           }`;
@@ -867,20 +894,15 @@ $shiftBerjalan = !empty($shiftBerjalan);
             ? '<span class="text-[10px] font-bold text-red-500 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full ml-2">Stok Habis</span>'
             : '';
           label.innerHTML = `
-            <div class="flex items-center gap-3">
-              <input
-                type="checkbox"
-                class="modal-addon-checkbox h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-                value="${escapeHtml(addon.id_addon)}"
-                data-nama="${escapeHtml(addon.nama_addon)}"
-                data-harga="${Number(addon.harga) || 0}"
-                ${!stokCukup ? 'disabled' : ''}
-                onchange="hitungModalLive()">
-
-              <span class="text-xs font-bold text-slate-800">
-                ${escapeHtml(addon.nama_addon)}
-              </span>
-
+            <div class="flex items-center space-x-3">
+              <input type="checkbox"
+                     class="modal-addon-checkbox h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
+                     value="${addon.id_addon}"
+                     data-nama="${escapeHtml(addon.nama_addon)}"
+                     data-harga="${addon.harga || 0}"
+                     ${!isStokCukup ? 'disabled' : ''}
+                     onchange="hitungModalLive()">
+              <span class="text-xs font-bold text-slate-800">${escapeHtml(addon.nama_addon)}</span>
               ${stokBadge}
             </div>
             <span class="text-xs font-extrabold text-brand-navy">${hargaTeks}</span>`;
@@ -902,18 +924,14 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
     function tutupModalKustomisasi() {
       const modal = document.getElementById('modalKustomisasi');
-
       modal.classList.remove('flex');
       modal.classList.add('hidden');
-
       modalActiveItem = null;
     }
 
     function ubahModalQty(delta) {
       modalQty = Math.max(1, modalQty + delta);
-
       document.getElementById('modalQtyDisplay').innerText = modalQty;
-
       hitungModalLive();
     }
 
@@ -934,10 +952,15 @@ $shiftBerjalan = !empty($shiftBerjalan);
 
     function konfirmasiTambahKeranjang() {
       if (!modalActiveItem) return;
+        if (!menuStokCukup(modalActiveItem)) {
+    alert('Stok bahan baku menu ini sudah tidak mencukupi. Silakan pilih menu lain.');
+    tutupModalKustomisasi();
+    renderMenu();
+    return;
+  }
 
       const itemId    = parseInt(modalActiveItem.id || modalActiveItem.id_menu, 10);
       const basePrice = parseFloat(modalActiveItem.harga) || 0;
-
       let totalTambahan = 0;
 
       const selectedOpsi = [];
@@ -1039,7 +1062,7 @@ $shiftBerjalan = !empty($shiftBerjalan);
       let totalItems = 0;
       let totalHarga = 0;
 
-      cart.forEach((item, index) => {
+      cart.forEach(item => {
         totalItems += item.qty;
         const subtotalItem = item.harga_satuan * item.qty;
         totalHarga += subtotalItem;

@@ -340,7 +340,7 @@ $daftarBahan           = $daftarBahan ?? [];
                         </div>
 
                         <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs text-blue-900 leading-relaxed">
-                            <p><strong>💡 Panduan Faktor Pengali Bahan Baku:</strong></p>
+                            <p><strong>Panduan Faktor Pengali Bahan Baku:</strong></p>
                             <ul class="list-disc ml-4 mt-1 space-y-0.5">
                                 <li><code>1.00</code> = 100% takaran resep (contoh: <em>Normal Sugar</em>).</li>
                                 <li><code>0.50</code> = 50% takaran resep (contoh: <em>Less Sugar</em>).</li>
@@ -379,11 +379,10 @@ $daftarBahan           = $daftarBahan ?? [];
                                 </p>
                             </div>
 
-                            <a href="index.php?controller=addon&action=index" target="_blank"
-                               class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 shadow-sm">
-                                <span>Kelola Master Add-On</span>
-                                <span>↗</span>
-                            </a>
+                           <a href="index.php?controller=addon&action=index" target="_blank"
+                        class="bg-brand-navy hover:bg-brand-lightNavy text-white px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 shadow-sm">
+                            <span>Kelola Master Add-On</span>
+                        </a>
                         </div>
 
                         <?php if (empty($daftarMasterAddon)): ?>
@@ -418,7 +417,7 @@ $daftarBahan           = $daftarBahan ?? [];
                                             </p>
                                             <?php if ($hasBahan): ?>
                                                 <p class="text-[10px] text-slate-400 mt-1 truncate">
-                                                    📦 <?= htmlspecialchars($a['nama_bahan']) ?> (<?= (float) $a['jumlah_pemakaian'] ?> <?= htmlspecialchars($a['satuan']) ?>)
+                                                    <?= htmlspecialchars($a['nama_bahan']) ?> (<?= (float) $a['jumlah_pemakaian'] ?> <?= htmlspecialchars($a['satuan']) ?>)
                                                 </p>
                                             <?php else: ?>
                                                 <p class="text-[10px] text-slate-400 mt-1">
@@ -735,7 +734,7 @@ $daftarBahan           = $daftarBahan ?? [];
                 <div class="bg-white border border-slate-100 rounded-lg p-3 space-y-2 mt-2">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                            <span>📦 Bahan Baku Terikat Resep:</span>
+                            <span>Bahan Baku Terikat Resep:</span>
                         </span>
                         <button type="button"
                                 onclick="tambahBarisBahanOpsi(this)"

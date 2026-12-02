@@ -119,12 +119,57 @@ class LaporanController
     {
         require_role(['super_admin', 'owner']);
 
-        $filterTanggal  = $_GET['tanggal'] ?? date('Y-m-d');
-        $filterKategori = $_GET['kategori'] ?? 'Semua';
+        $today = date('Y-m-d');
 
-        $filteredProfit = $this->profitModel->getRankingProfit($filterTanggal, $filterKategori);
+        // --- Ambil & validasi parameter rentang waktu ---
+        $filterRentang  = $_GET['rentang']       ?? 'hari_ini';
+        $filterKategori = $_GET['kategori']      ?? 'Semua';
+        $rawDari        = $_GET['tanggal_dari']  ?? '';
+        $rawSampai      = $_GET['tanggal_sampai'] ?? '';
+
+        // Hitung tanggal_dari / tanggal_sampai berdasarkan preset
+        switch ($filterRentang) {
+            case '7_hari':
+                $filterTanggalDari   = date('Y-m-d', strtotime('-6 days', strtotime($today)));
+                $filterTanggalSampai = $today;
+                break;
+            case '1_bulan':
+                $filterTanggalDari   = date('Y-m-d', strtotime('-1 month', strtotime($today)));
+                $filterTanggalSampai = $today;
+                break;
+            case '3_bulan':
+                $filterTanggalDari   = date('Y-m-d', strtotime('-3 months', strtotime($today)));
+                $filterTanggalSampai = $today;
+                break;
+            case '1_tahun':
+                $filterTanggalDari   = date('Y-m-d', strtotime('-1 year', strtotime($today)));
+                $filterTanggalSampai = $today;
+                break;
+            case 'custom':
+                // Validasi format YYYY-MM-DD
+                $filterTanggalDari   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDari)   ? $rawDari   : $today;
+                $filterTanggalSampai = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawSampai) ? $rawSampai : $today;
+                // Jika dari > sampai, tukar
+                if ($filterTanggalDari > $filterTanggalSampai) {
+                    [$filterTanggalDari, $filterTanggalSampai] = [$filterTanggalSampai, $filterTanggalDari];
+                }
+                break;
+            default: // 'hari_ini'
+                $filterRentang       = 'hari_ini';
+                $filterTanggalDari   = $today;
+                $filterTanggalSampai = $today;
+                break;
+        }
+
+        // --- Query ---
+        $filteredProfit = $this->profitModel->getRankingProfitRentang(
+            $filterTanggalDari,
+            $filterTanggalSampai,
+            $filterKategori
+        );
         $daftarKategori = $this->profitModel->getDaftarKategori();
 
+        // --- Agregasi ringkasan ---
         $totalProfitBersih = array_sum(array_column($filteredProfit, 'total_profit'));
         $totalPorsiTerjual = array_sum(array_column($filteredProfit, 'terjual'));
 
@@ -132,9 +177,12 @@ class LaporanController
             ? (int) round($totalProfitBersih / $totalPorsiTerjual)
             : 0;
 
-        $filterTanggalTeks = ($filterTanggal === 'Semua')
-            ? 'Semua Tanggal'
-            : format_tanggal($filterTanggal);
+        // --- Teks periode untuk kartu ringkasan ---
+        if ($filterTanggalDari === $filterTanggalSampai) {
+            $filterTanggalTeks = format_tanggal($filterTanggalDari);
+        } else {
+            $filterTanggalTeks = format_tanggal($filterTanggalDari) . ' – ' . format_tanggal($filterTanggalSampai);
+        }
 
         $namaOwner = ucfirst((string) current_user('username'));
 

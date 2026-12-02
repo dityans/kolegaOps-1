@@ -14,6 +14,27 @@ $kembalian    = (float) ($transaksi['kembalian'] ?? 0);
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pembayaran &amp; Struk - KolegaOps</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Print: hanya area struk yang tercetak di halaman tagihan */
+    @media print {
+      body > *:not(#areaCetakStruk) { display: none !important; }
+      #areaCetakStruk {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        background: white;
+        z-index: 9999;
+        padding: 20px;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 11px;
+        color: #000;
+        max-width: 320px;
+        margin: 0 auto;
+      }
+      #areaCetakStruk * { color: #000 !important; border-color: #000 !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
   <script>
     tailwind.config = {
       theme: {

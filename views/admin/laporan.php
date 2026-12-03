@@ -121,7 +121,7 @@
           class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
 
       <input type="hidden" name="controller" value="laporan">
-      <input type="hidden" name="action" value="laporanOwner">
+      <input type="hidden" name="action" value="laporanAdmin">
 
       <div class="md:col-span-4 relative">
         <input

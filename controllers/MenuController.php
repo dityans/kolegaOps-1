@@ -71,6 +71,7 @@ class MenuController
 
         $id = (int) ($id ?? $_GET['id'] ?? 0);
         $isEdit = $id > 0;
+        $formKey = $isEdit ? "edit_{$id}" : 'tambah';
 
         // Ambil daftar bahan baku untuk form resep.
         $stmtBahan = $this->pdo->query("
@@ -158,21 +159,39 @@ class MenuController
 
             $nama = trim($_POST['nama'] ?? $_POST['nama_menu'] ?? '');
             $kategori = trim($_POST['kategori'] ?? 'Minuman');
-            $hpp = (float) ($_POST['hpp'] ?? 0);
-            $harga = (float) ($_POST['harga'] ?? 0);
+            $hppParsed = $this->parseNominal($_POST['hpp'] ?? null);
+            $hargaParsed = $this->parseNominal($_POST['harga'] ?? null);
             $status = trim($_POST['status'] ?? 'Aktif');
+            $redirectUrl = 'index.php?controller=menu&action=' . ($isEdit ? "edit&id={$id}" : 'tambah');
+
+            $redirectDenganError = function (string $pesan) use ($formKey, $redirectUrl): void {
+                $this->simpanOldFormInput($formKey, $_POST);
+                set_flash('error', $pesan);
+                header('Location: ' . $redirectUrl);
+                exit;
+            };
 
             // Validasi produk.
             if ($nama === '') {
-                set_flash('error', 'Nama produk wajib diisi!');
-                header('Location: index.php?controller=menu&action=' . ($isEdit ? "edit&id={$id}" : 'tambah'));
-                exit;
+                $redirectDenganError('Nama produk wajib diisi!');
             }
 
+            if ($hppParsed === null || $hargaParsed === null) {
+                $redirectDenganError('HPP dan harga jual harus berupa angka yang valid!');
+            }
+
+            $hpp = $hppParsed;
+            $harga = $hargaParsed;
+
             if ($hpp < 0 || $harga < 0) {
-                set_flash('error', 'HPP dan harga jual tidak boleh negatif!');
-                header('Location: index.php?controller=menu&action=' . ($isEdit ? "edit&id={$id}" : 'tambah'));
-                exit;
+                $redirectDenganError('HPP dan harga jual tidak boleh negatif!');
+            }
+
+            if ($harga < $hpp) {
+                $redirectDenganError(
+                    'Harga jual (Rp ' . number_format($harga, 0, ',', '.')
+                    . ') tidak boleh lebih rendah dari HPP (Rp ' . number_format($hpp, 0, ',', '.') . ').'
+                );
             }
 
             $payload = [
@@ -352,13 +371,33 @@ class MenuController
                     '[MenuController::form] ' . $e->getMessage()
                 );
 
-                set_flash(
-                    'error',
+                $redirectDenganError(
                     'Gagal menyimpan data produk. Periksa kembali isian dan koneksi database.'
                 );
+            }
+        }
 
-                header('Location: index.php?controller=menu&action=' . ($isEdit ? "edit&id={$id}" : 'tambah'));
-                exit;
+        // Pulihkan isian form jika sebelumnya gagal validasi / simpan.
+        if (isset($_SESSION['old_menu_form'][$formKey]) && is_array($_SESSION['old_menu_form'][$formKey])) {
+            $oldInput = $_SESSION['old_menu_form'][$formKey];
+            unset($_SESSION['old_menu_form'][$formKey]);
+
+            $dataProduk['nama'] = $oldInput['nama'] ?? $dataProduk['nama'];
+            $dataProduk['nama_menu'] = $dataProduk['nama'];
+            $dataProduk['kategori'] = $oldInput['kategori'] ?? $dataProduk['kategori'];
+            $dataProduk['hpp'] = $oldInput['hpp'] ?? $dataProduk['hpp'];
+            $dataProduk['harga'] = $oldInput['harga'] ?? $dataProduk['harga'];
+            $dataProduk['status'] = $oldInput['status'] ?? $dataProduk['status'];
+            $dataProduk['stok'] = $oldInput['stok'] ?? $dataProduk['stok'];
+
+            if (array_key_exists('resep', $oldInput)) {
+                $dataResepAktif = $oldInput['resep'];
+            }
+            if (array_key_exists('opsi_varian', $oldInput)) {
+                $dataOpsiVarianAktif = $oldInput['opsi_varian'];
+            }
+            if (array_key_exists('menu_addon', $oldInput)) {
+                $dataMenuAddonIds = $oldInput['menu_addon'];
             }
         }
 
@@ -448,5 +487,107 @@ class MenuController
 
         header('Location: index.php?controller=menu&action=index');
         exit;
+    }
+
+    /**
+     * Membersihkan dan mengonversi input nominal menjadi float, atau null jika tidak valid.
+     */
+    private function parseNominal($value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (is_numeric($raw)) {
+            return (float) $raw;
+        }
+
+        $cleaned = preg_replace('/^Rp\.?\s*/i', '', $raw);
+        $cleaned = str_replace(' ', '', (string) $cleaned);
+
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $cleaned)) {
+            $cleaned = str_replace('.', '', $cleaned);
+            $cleaned = str_replace(',', '.', $cleaned);
+        } elseif (strpos($cleaned, ',') !== false && strpos($cleaned, '.') === false) {
+            $cleaned = str_replace(',', '.', $cleaned);
+        }
+
+        return is_numeric($cleaned) ? (float) $cleaned : null;
+    }
+
+    /**
+     * Menyimpan isian form ke session agar tidak hilang saat validasi gagal.
+     */
+    private function simpanOldFormInput(string $formKey, array $postData): void
+    {
+        $resep = [];
+        if (isset($postData['resep_bahan']) && is_array($postData['resep_bahan'])) {
+            foreach ($postData['resep_bahan'] as $index => $idBahan) {
+                $idBahanInt = (int) $idBahan;
+                $takaran = $postData['resep_takaran'][$index] ?? '';
+                if ($idBahanInt > 0 || $takaran !== '') {
+                    $resep[] = [
+                        'id_bahan' => $idBahanInt,
+                        'jumlah_pemakaian' => $takaran,
+                    ];
+                }
+            }
+        }
+
+        $opsiVarian = [];
+        if (isset($postData['grup_opsi']) && is_array($postData['grup_opsi'])) {
+            foreach ($postData['grup_opsi'] as $grup) {
+                $namaGrup = trim((string) ($grup['nama_grup'] ?? ''));
+                $daftarOpsi = is_array($grup['opsi'] ?? null) ? $grup['opsi'] : [];
+                $defaultIndex = isset($grup['default_opsi']) ? (int) $grup['default_opsi'] : -1;
+                $opsiList = [];
+
+                foreach ($daftarOpsi as $oIndex => $opsi) {
+                    $bahanList = [];
+                    if (is_array($opsi['bahan'] ?? null)) {
+                        foreach ($opsi['bahan'] as $b) {
+                            $bahanList[] = [
+                                'id_bahan' => (int) ($b['id_bahan'] ?? 0),
+                                'faktor_pengali' => $b['faktor_pengali'] ?? 1.00,
+                            ];
+                        }
+                    }
+
+                    $opsiList[] = [
+                        'nama_opsi' => trim((string) ($opsi['nama_opsi'] ?? '')),
+                        'tambahan_harga' => (float) ($opsi['tambahan_harga'] ?? 0),
+                        'is_default' => ($defaultIndex === (int) $oIndex) || !empty($opsi['is_default']),
+                        'bahan' => $bahanList,
+                    ];
+                }
+
+                $opsiVarian[] = [
+                    'grup_opsi' => $namaGrup,
+                    'opsi' => $opsiList,
+                ];
+            }
+        }
+
+        $menuAddon = [];
+        if (isset($postData['menu_addon']) && is_array($postData['menu_addon'])) {
+            $menuAddon = array_map('intval', $postData['menu_addon']);
+        }
+
+        $_SESSION['old_menu_form'][$formKey] = [
+            'nama' => trim((string) ($postData['nama'] ?? $postData['nama_menu'] ?? '')),
+            'kategori' => trim((string) ($postData['kategori'] ?? 'Minuman')),
+            'hpp' => $postData['hpp'] ?? '',
+            'harga' => $postData['harga'] ?? '',
+            'status' => trim((string) ($postData['status'] ?? 'Aktif')),
+            'stok' => (int) ($postData['stok'] ?? 0),
+            'resep' => $resep,
+            'opsi_varian' => $opsiVarian,
+            'menu_addon' => $menuAddon,
+        ];
     }
 }

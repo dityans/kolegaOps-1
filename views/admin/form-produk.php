@@ -158,7 +158,7 @@ $daftarBahan           = $daftarBahan ?? [];
                             <input type="number"
                                    name="hpp"
                                    id="inputHpp"
-                                   value="<?= isset($dataProduk['hpp']) ? (float) $dataProduk['hpp'] : ($hppAwal ?? '') ?>"
+                                   value="<?= ($dataProduk['hpp'] ?? '') !== '' ? (float) $dataProduk['hpp'] : '' ?>"
                                    placeholder="Contoh: 3500"
                                    min="0"
                                    step="100"
@@ -175,13 +175,19 @@ $daftarBahan           = $daftarBahan ?? [];
                             <input type="number"
                                    name="harga"
                                    id="inputHarga"
-                                   value="<?= isset($dataProduk['harga']) ? (float) $dataProduk['harga'] : ($hargaAwal ?? '') ?>"
+                                   value="<?= ($dataProduk['harga'] ?? '') !== '' ? (float) $dataProduk['harga'] : '' ?>"
                                    placeholder="Contoh: 8000"
-                                   min="0"
+                                   min="<?= max(0, (float) ($hppAwal ?? 0)) ?>"
                                    step="100"
                                    oninput="updatePreview()"
                                    class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3.5 text-base font-medium focus:outline-none focus:border-brand-skyBlue shadow-sm"
                                    required>
+
+                            <p id="pesanValidasiHarga"
+                               class="mt-1.5 text-xs font-semibold text-red-600 hidden"
+                               role="alert">
+                                Harga jual tidak boleh lebih rendah dari HPP.
+                            </p>
                         </div>
 
                     </div>
@@ -885,8 +891,58 @@ $daftarBahan           = $daftarBahan ?? [];
         }
 
         // ======================================
-        // LIVE PREVIEW
+        // VALIDASI HARGA JUAL >= HPP & LIVE PREVIEW
         // ======================================
+
+        function sinkronkanValidasiHarga() {
+            const inputHpp = document.getElementById('inputHpp');
+            const inputHarga = document.getElementById('inputHarga');
+            const pesanValidasi = document.getElementById('pesanValidasiHarga');
+
+            if (!inputHpp || !inputHarga) return true;
+
+            const hppRaw = parseFloat(inputHpp.value);
+            const hppAcuan = (!isNaN(hppRaw) && hppRaw >= 0) ? hppRaw : 0;
+
+            // Sinkronkan atribut min pada input Harga Jual agar mengikuti nilai HPP saat ini
+            inputHarga.min = String(hppAcuan);
+
+            const hargaStr = inputHarga.value.trim();
+            if (hargaStr === '') {
+                inputHarga.setCustomValidity('');
+                if (pesanValidasi) {
+                    pesanValidasi.classList.add('hidden');
+                }
+                inputHarga.classList.remove('border-red-500', 'focus:border-red-500', 'ring-1', 'ring-red-500');
+                inputHarga.classList.add('border-slate-200', 'focus:border-brand-skyBlue');
+                return true;
+            }
+
+            const harga = parseFloat(hargaStr);
+            const isTidakValid = isNaN(harga) || harga < hppAcuan;
+
+            if (isTidakValid) {
+                const pesan = `Harga jual tidak boleh lebih rendah dari HPP (Rp ${hppAcuan.toLocaleString('id-ID')}).`;
+                inputHarga.setCustomValidity(pesan);
+
+                if (pesanValidasi) {
+                    pesanValidasi.textContent = pesan;
+                    pesanValidasi.classList.remove('hidden');
+                }
+
+                inputHarga.classList.remove('border-slate-200', 'focus:border-brand-skyBlue');
+                inputHarga.classList.add('border-red-500', 'focus:border-red-500', 'ring-1', 'ring-red-500');
+                return false;
+            }
+
+            inputHarga.setCustomValidity('');
+            if (pesanValidasi) {
+                pesanValidasi.classList.add('hidden');
+            }
+            inputHarga.classList.remove('border-red-500', 'focus:border-red-500', 'ring-1', 'ring-red-500');
+            inputHarga.classList.add('border-slate-200', 'focus:border-brand-skyBlue');
+            return true;
+        }
 
         function updatePreview() {
             const nama = document.getElementById('inputNama').value.trim() || 'Nama Produk';
@@ -894,6 +950,8 @@ $daftarBahan           = $daftarBahan ?? [];
             const status = document.getElementById('inputStatus').value;
             const hpp = parseFloat(document.getElementById('inputHpp').value) || 0;
             const harga = parseFloat(document.getElementById('inputHarga').value) || 0;
+
+            sinkronkanValidasiHarga();
 
             document.getElementById('prevNama').textContent = nama;
 
@@ -923,11 +981,36 @@ $daftarBahan           = $daftarBahan ?? [];
             perbaruiTampilanOpsiKosong();
             updatePreview();
 
-            // Pastikan penamaan input ter-sinkronisasi sebelum submit form
+            const inputHpp = document.getElementById('inputHpp');
+            const inputHarga = document.getElementById('inputHarga');
+            const containerResep = document.getElementById('containerResep');
+
+            if (inputHpp) {
+                inputHpp.addEventListener('change', sinkronkanValidasiHarga);
+            }
+            if (inputHarga) {
+                inputHarga.addEventListener('change', sinkronkanValidasiHarga);
+                inputHarga.addEventListener('invalid', function() {
+                    sinkronkanValidasiHarga();
+                });
+            }
+            if (containerResep) {
+                containerResep.addEventListener('input', sinkronkanValidasiHarga);
+                containerResep.addEventListener('change', sinkronkanValidasiHarga);
+            }
+
+            // Pastikan penamaan input ter-sinkronisasi dan validasi harga terpenuhi sebelum submit form
             const form = document.querySelector('form');
             if (form) {
-                form.addEventListener('submit', function() {
+                form.addEventListener('submit', function(e) {
                     perbaruiNamaInputOpsi();
+                    if (!sinkronkanValidasiHarga()) {
+                        e.preventDefault();
+                        if (inputHarga) {
+                            inputHarga.focus();
+                            inputHarga.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
                 });
             }
         });

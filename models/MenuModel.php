@@ -90,12 +90,12 @@ class MenuModel
 
         $nama = trim($data['nama'] ?? $data['nama_menu'] ?? '');
         $kategori = trim($data['kategori'] ?? 'Minuman');
-        $hpp = max(0, (float) ($data['hpp'] ?? 0));
-        $harga = max(0, (float) ($data['harga'] ?? 0));
+        $hpp = is_numeric($data['hpp'] ?? null) ? (float) $data['hpp'] : -1;
+        $harga = is_numeric($data['harga'] ?? null) ? (float) $data['harga'] : -1;
         $status = trim($data['status'] ?? 'Aktif');
         $stok = max(0, (int) ($data['stok'] ?? $data['stok_menu'] ?? 0));
 
-        if ($nama === '') {
+        if ($nama === '' || $hpp < 0 || $harga < 0 || $harga < $hpp) {
             return false;
         }
 

@@ -575,6 +575,214 @@ $daftarBahan           = $daftarBahan ?? [];
         }
 
         // ======================================
+        // SEARCHABLE DROPDOWN BAHAN BAKU
+        // ======================================
+
+        let activeSearchablePanel = null;
+
+        function tutupSemuaSearchableDropdown(kecualiPanel = null) {
+            document.querySelectorAll('.searchable-panel').forEach(panel => {
+                if (panel !== kecualiPanel) {
+                    panel.classList.add('hidden');
+                }
+            });
+            if (!kecualiPanel) {
+                activeSearchablePanel = null;
+            }
+        }
+
+        function initSearchableSelect(selectEl, config = {}) {
+            if (!selectEl || selectEl.dataset.searchableInit === '1') {
+                return;
+            }
+
+            const size = config.size === 'sm' ? 'sm' : 'md';
+            const placeholder = config.placeholder || '-- Pilih Bahan --';
+            const searchPlaceholder = config.searchPlaceholder || 'Cari nama bahan atau satuan...';
+
+            selectEl.dataset.searchableInit = '1';
+
+            // Bungkus select dalam container relative agar tetap ikut submit & validasi
+            let host = selectEl.parentElement;
+            if (!host.classList.contains('searchable-select-host')) {
+                const wrapperHost = document.createElement('div');
+                wrapperHost.className = 'searchable-select-host relative w-full';
+                host.insertBefore(wrapperHost, selectEl);
+                wrapperHost.appendChild(selectEl);
+                host = wrapperHost;
+            }
+
+            selectEl.tabIndex = -1;
+            selectEl.classList.add('opacity-0', 'pointer-events-none', 'absolute', 'inset-0', 'w-full', 'h-full', '-z-10');
+
+            const ui = document.createElement('div');
+            ui.className = 'searchable-bahan-ui relative w-full';
+
+            const triggerClasses = size === 'sm'
+                ? 'searchable-trigger w-full bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-navy flex items-center justify-between gap-2 text-left cursor-pointer'
+                : 'searchable-trigger w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-brand-skyBlue flex items-center justify-between gap-2 text-left cursor-pointer';
+
+            ui.innerHTML = `
+                <button type="button" class="${triggerClasses}">
+                    <span class="searchable-label truncate"></span>
+                    <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
+                <div class="searchable-panel hidden absolute left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+                    <div class="p-2 border-b border-slate-100 bg-slate-50">
+                        <input type="text"
+                               class="searchable-input w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-brand-skyBlue"
+                               placeholder="${escapeHtml(searchPlaceholder)}"
+                               autocomplete="off">
+                    </div>
+                    <ul class="searchable-list max-h-52 overflow-y-auto divide-y divide-slate-50 py-1"></ul>
+                    <div class="searchable-empty hidden px-3 py-4 text-center text-xs text-slate-400 font-medium">
+                        Bahan baku tidak ditemukan
+                    </div>
+                </div>
+            `;
+
+            host.appendChild(ui);
+
+            const triggerBtn = ui.querySelector('.searchable-trigger');
+            const labelSpan = ui.querySelector('.searchable-label');
+            const panel = ui.querySelector('.searchable-panel');
+            const searchInput = ui.querySelector('.searchable-input');
+            const listEl = ui.querySelector('.searchable-list');
+            const emptyEl = ui.querySelector('.searchable-empty');
+
+            function perbaruiLabelTerpilih() {
+                const selectedOpt = selectEl.options[selectEl.selectedIndex];
+                if (selectedOpt && selectedOpt.value !== '') {
+                    labelSpan.textContent = selectedOpt.textContent.trim();
+                    labelSpan.classList.remove('text-slate-400');
+                    triggerBtn.classList.remove('border-red-500');
+                } else {
+                    labelSpan.textContent = placeholder;
+                    labelSpan.classList.add('text-slate-400');
+                }
+            }
+
+            function renderDaftarOpsi(keyword = '') {
+                const q = keyword.trim().toLowerCase();
+                listEl.innerHTML = '';
+                let jumlahCocok = 0;
+
+                Array.from(selectEl.options).forEach(opt => {
+                    const val = opt.value;
+                    const text = opt.textContent.trim();
+
+                    if (val === '') {
+                        if (q === '' && !selectEl.required) {
+                            const li = document.createElement('li');
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'w-full text-left px-3 py-2 text-xs text-slate-400 hover:bg-slate-50 transition cursor-pointer';
+                            btn.textContent = text;
+                            btn.addEventListener('click', function() {
+                                selectEl.value = '';
+                                perbaruiLabelTerpilih();
+                                panel.classList.add('hidden');
+                                activeSearchablePanel = null;
+                                selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                                triggerBtn.focus();
+                            });
+                            li.appendChild(btn);
+                            listEl.appendChild(li);
+                        }
+                        return;
+                    }
+
+                    if (q !== '' && !text.toLowerCase().includes(q)) {
+                        return;
+                    }
+
+                    jumlahCocok++;
+                    const isSelected = selectEl.value === val;
+                    const li = document.createElement('li');
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `w-full text-left px-3 py-2 text-xs transition cursor-pointer flex items-center justify-between ${
+                        isSelected
+                            ? 'bg-blue-50 text-brand-navy font-bold'
+                            : 'text-slate-700 hover:bg-slate-50 font-medium'
+                    }`;
+
+                    const spanText = document.createElement('span');
+                    spanText.className = 'truncate';
+                    spanText.textContent = text;
+                    btn.appendChild(spanText);
+
+                    if (isSelected) {
+                        const check = document.createElement('span');
+                        check.className = 'text-brand-navy font-bold ml-2 shrink-0';
+                        check.textContent = '✓';
+                        btn.appendChild(check);
+                    }
+
+                    btn.addEventListener('click', function() {
+                        selectEl.value = val;
+                        perbaruiLabelTerpilih();
+                        panel.classList.add('hidden');
+                        activeSearchablePanel = null;
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                        triggerBtn.focus();
+                    });
+
+                    li.appendChild(btn);
+                    listEl.appendChild(li);
+                });
+
+                emptyEl.classList.toggle('hidden', jumlahCocok > 0);
+            }
+
+            triggerBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const akanDibuka = panel.classList.contains('hidden');
+                tutupSemuaSearchableDropdown(akanDibuka ? panel : null);
+
+                if (akanDibuka) {
+                    searchInput.value = '';
+                    renderDaftarOpsi('');
+                    panel.classList.remove('hidden');
+                    activeSearchablePanel = panel;
+                    setTimeout(() => searchInput.focus(), 0);
+                }
+            });
+
+            searchInput.addEventListener('input', function() {
+                renderDaftarOpsi(this.value);
+            });
+
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    panel.classList.add('hidden');
+                    activeSearchablePanel = null;
+                    triggerBtn.focus();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const firstOption = listEl.querySelector('button');
+                    if (firstOption) {
+                        firstOption.click();
+                    }
+                }
+            });
+
+            panel.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+
+            selectEl.addEventListener('invalid', function() {
+                triggerBtn.classList.add('border-red-500');
+            });
+
+            selectEl.addEventListener('change', perbaruiLabelTerpilih);
+
+            perbaruiLabelTerpilih();
+        }
+
+        // ======================================
         // RESEP
         // ======================================
 
@@ -586,10 +794,30 @@ $daftarBahan           = $daftarBahan ?? [];
 
             const rowBaru = barisPertama.cloneNode(true);
 
-            rowBaru.querySelector('select').value = '';
-            rowBaru.querySelector('input').value = '';
+            // Bersihkan UI searchable dropdown hasil clone sebelum inisialisasi ulang
+            rowBaru.querySelectorAll('.searchable-bahan-ui').forEach(el => el.remove());
+
+            const selectBaru = rowBaru.querySelector('select[name="resep_bahan[]"]');
+            if (selectBaru) {
+                selectBaru.value = '';
+                delete selectBaru.dataset.searchableInit;
+                selectBaru.classList.remove('opacity-0', 'pointer-events-none', 'absolute', 'inset-0', 'w-full', 'h-full', '-z-10');
+                selectBaru.removeAttribute('tabindex');
+            }
+
+            const inputTakaran = rowBaru.querySelector('input[name="resep_takaran[]"]');
+            if (inputTakaran) {
+                inputTakaran.value = '';
+            }
 
             container.appendChild(rowBaru);
+
+            if (selectBaru) {
+                initSearchableSelect(selectBaru, {
+                    placeholder: '-- Pilih Bahan --',
+                    size: 'md'
+                });
+            }
         }
 
         function hapusBarisResep(button) {
@@ -819,6 +1047,14 @@ $daftarBahan           = $daftarBahan ?? [];
 
             container.appendChild(row);
             perbaruiNamaInputOpsi();
+
+            const selectBahanBaru = row.querySelector('.input-bahan-id');
+            if (selectBahanBaru) {
+                initSearchableSelect(selectBahanBaru, {
+                    placeholder: '-- Pilih Bahan Baku --',
+                    size: 'sm'
+                });
+            }
         }
 
         function hapusBarisBahanOpsi(button) {
@@ -970,6 +1206,21 @@ $daftarBahan           = $daftarBahan ?? [];
         // ======================================
 
         document.addEventListener('DOMContentLoaded', function() {
+            // Tutup searchable dropdown ketika klik di luar area dropdown
+            document.addEventListener('click', function() {
+                if (activeSearchablePanel) {
+                    tutupSemuaSearchableDropdown();
+                }
+            });
+
+            // Inisialisasi searchable dropdown untuk baris resep yang sudah ada
+            document.querySelectorAll('#containerResep select[name="resep_bahan[]"]').forEach(function(selectEl) {
+                initSearchableSelect(selectEl, {
+                    placeholder: '-- Pilih Bahan --',
+                    size: 'md'
+                });
+            });
+
             // Tampilkan data opsi varian yang sudah tersimpan
             if (Array.isArray(dataOpsiVarianAwal) && dataOpsiVarianAwal.length > 0) {
                 dataOpsiVarianAwal.forEach(function(grup) {

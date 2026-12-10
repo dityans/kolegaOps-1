@@ -225,13 +225,14 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 <a href="index.php?controller=stok_bahan&action=index"
                    title="Stok"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= (($curController === 'stok_bahan' && in_array($curAction, ['pegawai', 'pegawaiindex', 'updatestokpegawai'])) || $curController === 'stok_pegawai') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="23" height="23"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="22" height="22"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
-                        <path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+                        <path d="M10 2v2"/><path d="M14 2v2"/>
+                        <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>
+                        <path d="M6 2v2"/>
                     </svg>
-                    <span>Stok</span>
+                    <span>Stok Menu</span>
                 </a>
 
                 <a href="index.php?controller=laporan&action=laporanPegawai"

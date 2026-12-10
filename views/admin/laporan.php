@@ -29,6 +29,32 @@
       }
     }
   </script>
+
+  <style>
+    /* =====================================================
+       PRINT STYLES — Hanya area struk yang tercetak
+    ===================================================== */
+    @media print {
+      body > *:not(#printArea) { display: none !important; }
+      #printArea {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        background: white;
+        z-index: 9999;
+        padding: 16px;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 11px;
+        color: #000;
+      }
+      #printArea * { color: #000 !important; border-color: #000 !important; }
+      .no-print { display: none !important; }
+    }
+
+    @media screen {
+      #printArea { display: none; }
+    }
+  </style>
 </head>
 
 <body class="bg-brand-bgLight text-slate-800 min-h-screen flex text-base relative">
@@ -457,95 +483,119 @@
   <div id="modalStruk"
        class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
 
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
 
-      <div class="bg-brand-darkNavy text-white px-6 py-4 flex justify-between items-center">
-
+      <!-- Header Modal -->
+      <div class="bg-brand-darkNavy text-white px-6 py-4 flex justify-between items-center shrink-0">
         <div>
-          <h3 class="font-extrabold text-base">
-            Struk Transaksi Warkop Kolega
-          </h3>
-
-          <p id="modalId" class="text-xs text-blue-300 font-mono mt-0.5"></p>
+          <h3 class="font-extrabold text-base">Struk Transaksi</h3>
+          <p id="modalId" class="text-xs text-blue-300 font-mono mt-0.5">-</p>
         </div>
-
         <button
           type="button"
           onclick="tutupStruk()"
           class="text-slate-300 hover:text-white font-bold text-2xl leading-none cursor-pointer focus:outline-none">
           &times;
         </button>
-
       </div>
 
-      <div class="p-6 space-y-4">
+      <!-- Isi Struk (Scrollable & Printable) -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-3 font-mono text-xs" id="strukBody">
 
-        <div class="border-b border-dashed border-slate-300 pb-3 text-xs text-slate-500 space-y-1.5">
+        <!-- Header struk -->
+        <div class="text-center pb-3 border-b border-dashed border-slate-300">
+          <h4 class="font-extrabold text-sm text-slate-900">WARKOP KOLEGA</h4>
+          <p class="text-[10px] text-slate-500">KolegaOps POS System</p>
+        </div>
 
-          <div class="flex justify-between">
+        <!-- Info Transaksi -->
+        <div class="border-b border-dashed border-slate-300 pb-3 text-[11px] text-slate-600 space-y-1">
+          <div class="flex justify-between gap-2">
+            <span>No:</span>
+            <span id="modalNoTrx" class="font-bold text-slate-800 text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
             <span>Waktu:</span>
-            <span id="modalWaktu" class="font-semibold text-slate-800"></span>
+            <span id="modalWaktu" class="text-right">-</span>
           </div>
-
-          <div class="flex justify-between">
-            <span>Shift / Pegawai:</span>
-            <span id="modalShift" class="font-semibold text-slate-800"></span>
+          <div class="flex justify-between gap-2">
+            <span>Kasir / Shift:</span>
+            <span id="modalShift" class="text-right">-</span>
           </div>
-
-          <div class="flex justify-between">
-            <span>Metode Bayar:</span>
-            <span id="modalMetode" class="font-semibold text-slate-800"></span>
+          <div class="flex justify-between gap-2">
+            <span>Pelanggan:</span>
+            <span id="modalPelanggan" class="text-right">Umum</span>
           </div>
-
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between gap-2">
+            <span>Metode:</span>
+            <span id="modalMetode" class="font-bold text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
             <span>Status:</span>
-
-            <span id="modalStatus"
-                  class="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
-            </span>
+            <span id="modalStatus" class="font-bold text-emerald-700 text-right">Lunas</span>
           </div>
-
         </div>
 
-        <div>
-          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-            Rincian Item Pembelian
-          </h4>
+        <!-- Daftar Item -->
+        <div id="modalItemsList" class="space-y-2 border-b border-dashed border-slate-300 pb-3 text-[11px]"></div>
 
-          <div id="modalItemsList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        <!-- Ringkasan Pembayaran -->
+        <div class="space-y-1 text-xs">
+          <div id="modalSubtotalRow" class="hidden flex justify-between text-slate-600">
+            <span>Subtotal:</span>
+            <span id="modalSubtotal">Rp 0</span>
+          </div>
+          <div id="modalDiskonRow" class="hidden flex justify-between text-emerald-600">
+            <span>Diskon:</span>
+            <span id="modalDiskon">- Rp 0</span>
+          </div>
+          <div class="flex justify-between font-bold text-slate-900">
+            <span>TOTAL:</span>
+            <span id="modalTotal">Rp 0</span>
+          </div>
+          <div id="modalDiterimaRow" class="flex justify-between text-slate-600">
+            <span>Diterima:</span>
+            <span id="modalDiterima">Rp 0</span>
+          </div>
+          <div id="modalKembalianRow" class="flex justify-between text-emerald-700 font-bold">
+            <span>Kembalian:</span>
+            <span id="modalKembalian">Rp 0</span>
+          </div>
         </div>
 
-        <div class="border-t border-slate-200 pt-3 flex justify-between items-center">
-          <span class="font-bold text-slate-700 text-sm">
-            TOTAL PEMBAYARAN
-          </span>
-
-          <span id="modalTotal" class="font-extrabold text-brand-navy text-xl"></span>
+        <!-- Footer Struk -->
+        <div class="text-center pt-3 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+          Terima kasih atas kunjungan Anda di Warkop Kolega!
         </div>
 
       </div>
 
-      <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end space-x-3">
+      <!-- Tombol Aksi -->
+      <div class="bg-slate-50 px-5 py-4 border-t border-slate-100 flex gap-2.5 shrink-0">
+        <button
+          type="button"
+          onclick="cetakStruk()"
+          class="flex-1 bg-brand-navy hover:bg-brand-lightNavy text-white px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer">
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>
+          </svg>
+          <span>Cetak Struk</span>
+        </button>
 
         <button
           type="button"
           onclick="tutupStruk()"
-          class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-5 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer">
+          class="flex-1 border border-slate-300 hover:bg-white text-slate-700 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer">
           Tutup
         </button>
-
-        <button
-          type="button"
-          onclick="window.print()"
-          class="bg-brand-navy hover:bg-brand-lightNavy text-white px-5 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer">
-          Cetak Struk
-        </button>
-
       </div>
 
     </div>
 
   </div>
+
+  <!-- Area Cetak Struk -->
+  <div id="printArea" aria-hidden="true"></div>
 
   <!-- JavaScript Pagination, Pencarian, Modal, dan Ekspor Excel -->
   <script>
@@ -740,88 +790,116 @@
 
 
     // =====================================================
-    // 2. FUNGSI MEMBUKA MODAL DETAIL STRUK
+    // 2. FUNGSI HELPER & MODAL DETAIL STRUK
     // =====================================================
 
+    function escapeHtml(text) {
+      return String(text || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+      }[m]));
+    }
+
+    function formatRupiah(angka) {
+      const num = parseFloat(angka) || 0;
+      return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(num));
+    }
+
     function bukaStruk(trx) {
+      if (!trx) return;
 
-      document.getElementById('modalId').innerText = trx.id;
+      const kodeTrx   = trx.kode_transaksi || trx.id || '-';
+      const waktuTeks = trx.waktu
+        ? (trx.tgl_teks ? `${trx.waktu} WIB • ${trx.tgl_teks}` : `${trx.waktu} WIB`)
+        : (trx.tgl_teks || '-');
+      const kasirShift = (trx.nama_kasir || trx.nama_shift)
+        ? `${(trx.nama_kasir || 'Kasir').replace(/^./, c => c.toUpperCase())} (${trx.nama_shift || 'Umum'})`
+        : (trx.shift || '-');
+      const pelanggan = String(trx.nama_customer || trx.customer || '').trim();
+      const metodeLabel = (trx.metode || '').toLowerCase() === 'qris' ? 'QRIS' : (trx.metode || 'Cash');
+      const statusLabel = trx.status || 'Lunas';
 
-      document.getElementById('modalWaktu').innerText =
-        trx.waktu + ' • ' + trx.tgl_teks;
+      document.getElementById('modalId').innerText        = kodeTrx;
+      document.getElementById('modalNoTrx').innerText     = kodeTrx;
+      document.getElementById('modalWaktu').innerText     = waktuTeks;
+      document.getElementById('modalShift').innerText     = kasirShift;
+      document.getElementById('modalPelanggan').innerText = (pelanggan && pelanggan !== '-') ? pelanggan : 'Umum';
+      document.getElementById('modalMetode').innerText    = metodeLabel;
+      document.getElementById('modalStatus').innerText    = statusLabel;
 
-      document.getElementById('modalShift').innerText =
-        trx.shift;
-
-      document.getElementById('modalMetode').innerText =
-        trx.metode;
-
-      document.getElementById('modalStatus').innerText =
-        trx.status;
-
-      document.getElementById('modalTotal').innerText =
-        'Rp ' + Number(trx.total).toLocaleString('id-ID');
-
-      const listContainer =
-        document.getElementById('modalItemsList');
-
+      const listContainer = document.getElementById('modalItemsList');
       listContainer.innerHTML = '';
 
       if (trx.items && trx.items.length > 0) {
+        trx.items.forEach(it => {
+          const hargaSatuan = parseFloat(it.harga_satuan || 0);
+          const qty         = parseInt(it.qty || 1, 10);
+          const subtotalIt  = parseFloat(it.subtotal || hargaSatuan * qty);
 
-        for (let i = 0; i < trx.items.length; i++) {
+          const div = document.createElement('div');
 
-          const item = trx.items[i];
+          let keterangan = '';
+          if (it.opsi_addon && it.opsi_addon.length > 0) {
+            const opsiList  = it.opsi_addon.filter(x => x.jenis === 'opsi').map(x => escapeHtml(x.nama_pilihan));
+            const addonList = it.opsi_addon.filter(x => x.jenis === 'addon').map(x => escapeHtml(x.nama_pilihan));
+            if (opsiList.length)  keterangan += ` • ${opsiList.join(' • ')}<br>`;
+            if (addonList.length) keterangan += ` + ${addonList.join(', ')}<br>`;
+          }
+          const catatanKhusus = (it.catatan || '').trim();
+          if (catatanKhusus !== '') {
+            keterangan += `<span class="text-slate-600 italic">Catatan: ${escapeHtml(catatanKhusus)}</span><br>`;
+          } else if ((!it.opsi_addon || it.opsi_addon.length === 0) && it.catatan_item) {
+            keterangan += `<span class="text-slate-500 italic">${escapeHtml(it.catatan_item)}</span><br>`;
+          }
 
-          const row = document.createElement('div');
+          div.innerHTML = `
+            <div class="flex justify-between items-start">
+              <span class="font-semibold">${escapeHtml(it.nama || it.nama_menu || '-')} x${qty}</span>
+              <span class="font-bold ml-2 shrink-0">${formatRupiah(subtotalIt)}</span>
+            </div>
+            ${keterangan ? `<div class="text-[10px] text-slate-500 pl-2 mt-0.5">${keterangan}</div>` : ''}
+            <div class="text-[10px] text-slate-400">${formatRupiah(hargaSatuan)} / porsi</div>`;
 
-          row.className =
-            'flex justify-between items-center text-sm py-1.5 border-b border-slate-100';
-
-          const namaItem = document.createElement('span');
-
-          namaItem.className = 'text-slate-700 font-medium';
-
-          namaItem.appendChild(
-            document.createTextNode(item.nama + ' ')
-          );
-
-          const qty = document.createElement('span');
-
-          qty.className = 'text-xs text-slate-400';
-
-          qty.textContent = '(' + item.qty + 'x)';
-
-          namaItem.appendChild(qty);
-
-          const subtotal = document.createElement('span');
-
-          subtotal.className = 'text-slate-900 font-bold';
-
-          subtotal.textContent =
-            'Rp ' + Number(item.subtotal).toLocaleString('id-ID');
-
-          row.appendChild(namaItem);
-          row.appendChild(subtotal);
-
-          listContainer.appendChild(row);
-
-        }
-
+          listContainer.appendChild(div);
+        });
       } else {
-
         listContainer.innerHTML =
-          '<p class="text-xs text-slate-400 italic py-2">' +
-          'Tidak ada rincian item pada transaksi ini.' +
-          '</p>';
-
+          '<p class="text-xs text-slate-400 italic py-2">Tidak ada rincian item pada transaksi ini.</p>';
       }
 
-      const modal = document.getElementById('modalStruk');
+      const total        = parseFloat(trx.total || 0);
+      const diskon       = parseFloat(trx.diskon || 0);
+      const subtotal     = parseFloat(trx.subtotal || total);
+      const nominalBayar = trx.nominal_bayar !== undefined && trx.nominal_bayar !== null
+        ? parseFloat(trx.nominal_bayar)
+        : total;
+      const kembalian    = trx.kembalian !== undefined && trx.kembalian !== null
+        ? parseFloat(trx.kembalian)
+        : Math.max(0, nominalBayar - total);
 
+      if (diskon > 0) {
+        document.getElementById('modalSubtotalRow').classList.remove('hidden');
+        document.getElementById('modalSubtotal').innerText = formatRupiah(subtotal);
+        document.getElementById('modalDiskonRow').classList.remove('hidden');
+        document.getElementById('modalDiskon').innerText   = '- ' + formatRupiah(diskon);
+      } else {
+        document.getElementById('modalSubtotalRow').classList.add('hidden');
+        document.getElementById('modalDiskonRow').classList.add('hidden');
+      }
+
+      document.getElementById('modalTotal').innerText     = formatRupiah(total);
+      document.getElementById('modalDiterima').innerText  = formatRupiah(nominalBayar);
+      document.getElementById('modalKembalian').innerText = formatRupiah(kembalian);
+
+      const modal = document.getElementById('modalStruk');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
 
+    function cetakStruk() {
+      const strukturBody = document.getElementById('strukBody').innerHTML;
+      const printArea    = document.getElementById('printArea');
+      printArea.innerHTML = strukturBody;
+      window.print();
     }
 
 

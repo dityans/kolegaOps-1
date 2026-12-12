@@ -72,16 +72,33 @@ $curAction     = strtolower($_GET['action'] ?? '');
     class="ko-sidebar w-64 bg-brand-darkNavy text-white flex flex-col justify-between shrink-0 shadow-xl"
 >
     <div>
-        <!-- LOGO -->
-        <div class="p-6 border-b border-blue-900/50 flex items-center space-x-3">
-            <div>
-                <h1 class="text-xl font-extrabold tracking-wider text-white">
+        <!-- LOGO & TOMBOL COLLAPSE DESKTOP -->
+        <div class="ko-sidebar-header p-6 border-b border-blue-900/50 flex items-center justify-between gap-2">
+            <div class="ko-brand-text overflow-hidden">
+                <h1 class="text-xl font-extrabold tracking-wider text-white whitespace-nowrap">
                     Kolega<span class="text-brand-skyBlue">Ops</span>
                 </h1>
-                <p class="text-[10px] text-blue-300 uppercase tracking-widest mt-0.5">
+                <p class="text-[10px] text-blue-300 uppercase tracking-widest mt-0.5 whitespace-nowrap">
                     WARKOP KOLEGA
                 </p>
             </div>
+
+            <button
+                type="button"
+                id="koCollapseButton"
+                onclick="toggleSidebarCollapse()"
+                title="Perkecil sidebar"
+                aria-label="Perkecil atau perbesar sidebar"
+                aria-expanded="true"
+                class="ko-collapse-btn hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-blue-300 hover:text-white hover:bg-blue-950/80 transition shrink-0 cursor-pointer focus:outline-none"
+            >
+                <svg class="ko-collapse-icon w-5 h-5 transition-transform duration-200" xmlns="http://www.w3.org/2000/svg"
+                     viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m10 17-5-5 5-5"/>
+                    <path d="m18 17-5-5 5-5"/>
+                </svg>
+            </button>
         </div>
 
         <!-- NAVIGASI -->
@@ -92,8 +109,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 <!-- MENU OPERASIONAL (SUPER ADMIN, OWNER, ADMIN) -->
 
                 <a href="index.php?controller=dashboard&action=dashboard_admin"
+                   title="Dashboard"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'dashboard' && in_array($curAction, ['dashboard_admin', 'index'], true)) ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-5 h-5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                     </svg>
@@ -101,8 +119,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 </a>
 
                 <a href="index.php?controller=menu&action=index"
+                   title="Produk"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'menu') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="22" height="22"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M10 2v2"/><path d="M14 2v2"/>
@@ -113,16 +132,18 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 </a>
 
                 <a href="index.php?controller=addon&action=index"
+                   title="Add-On Produk"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'addon') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-plus preview-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-plus preview-icon shrink-0">
                         <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>
                     </svg>
                     <span>Add-On Produk</span>
                 </a>
 
                 <a href="index.php?controller=stok_bahan&action=index"
+                   title="Stok Bahan"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'stok_bahan') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="23" height="23"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
@@ -132,8 +153,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 </a>
 
                 <a href="index.php?controller=laporan&action=index"
+                   title="Laporan"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'laporan' && in_array($curAction, ['index', 'laporanadmin'], true)) ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="22" height="22"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/>
@@ -147,8 +169,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                     <!-- MENU KHUSUS SUPER ADMIN & OWNER: ANALISIS PROFIT & KELOLA AKUN -->
 
                     <a href="index.php?controller=laporan&action=profit"
+                       title="Analisis Profit"
                        class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curAction === 'profit' || $curAction === 'analisisprofit') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23"
+                        <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="23" height="23"
                              viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 16v5"/><path d="M16 14.639V21"/><path d="M20 10.656V21"/>
@@ -159,8 +182,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                     </a>
 
                     <a href="index.php?controller=pegawai&action=index"
+                       title="Kelola Akun"
                        class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'pegawai' || $curController === 'user') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                        <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                              viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
@@ -176,8 +200,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 <!-- MENU KASIR -->
 
                 <a href="index.php?controller=dashboard&action=dashboard_pegawai"
+                   title="Dashboard"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curController === 'dashboard' && $curAction === 'dashboard_pegawai') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-5 h-5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                     </svg>
@@ -185,8 +210,9 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 </a>
 
                 <a href="index.php?controller=transaksi&action=pos"
+                   title="Kasir POS"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= ($curAction === 'pos') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="21" height="21"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/>
@@ -197,19 +223,22 @@ $curAction     = strtolower($_GET['action'] ?? '');
                 </a>
 
                 <a href="index.php?controller=stok_bahan&action=index"
+                   title="Stok"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= (($curController === 'stok_bahan' && in_array($curAction, ['pegawai', 'pegawaiindex', 'updatestokpegawai'])) || $curController === 'stok_pegawai') ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="23" height="23"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="22" height="22"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
-                        <path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+                        <path d="M10 2v2"/><path d="M14 2v2"/>
+                        <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>
+                        <path d="M6 2v2"/>
                     </svg>
-                    <span>Stok</span>
+                    <span>Stok Menu</span>
                 </a>
 
                 <a href="index.php?controller=laporan&action=laporanPegawai"
+                   title="Laporan Shift"
                    class="flex items-center space-x-3 px-4 py-3 rounded-xl transition <?= (($curController === 'laporan' && in_array($curAction, ['laporanpegawai', 'laporanshift', 'shift'])) || ($curController === 'shift' && $curAction === 'laporan')) ? 'bg-blue-600 text-white font-bold shadow' : 'text-blue-200 hover:bg-blue-950/60' ?>">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"
+                    <svg class="shrink-0" xmlns="http://www.w3.org/2000/svg" width="22" height="22"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/>
@@ -223,13 +252,13 @@ $curAction     = strtolower($_GET['action'] ?? '');
     </div>
 
     <!-- PROFIL PENGGUNA DAN LOGOUT -->
-    <div class="p-4 border-t border-blue-900/50 bg-blue-950/40 flex items-center justify-between">
-        <div class="flex items-center space-x-3 overflow-hidden">
+    <div class="ko-sidebar-footer p-4 border-t border-blue-900/50 bg-blue-950/40 flex items-center justify-between">
+        <div class="ko-user-info flex items-center space-x-3 overflow-hidden" title="<?= htmlspecialchars($namaUser . ' (' . $roleLabel . ')') ?>">
             <div class="h-10 w-10 rounded-xl bg-brand-skyBlue text-brand-darkNavy font-black flex items-center justify-center text-sm shadow shrink-0">
                 <?= htmlspecialchars($inisialUser ?: 'KO') ?>
             </div>
 
-            <div class="overflow-hidden">
+            <div class="ko-user-meta overflow-hidden">
                 <h4 class="font-bold text-sm text-white truncate">
                     <?= htmlspecialchars($namaUser) ?>
                 </h4>
@@ -327,7 +356,7 @@ $curAction     = strtolower($_GET['action'] ?? '');
         overflow-y: auto;
         overflow-x: hidden;
         z-index: 60;
-        transition: transform 0.3s ease;
+        transition: transform 0.3s ease, width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     body > main {
@@ -339,6 +368,68 @@ $curAction     = strtolower($_GET['action'] ?? '');
         overflow-x: hidden;
         min-width: 0;
         overscroll-behavior: contain;
+        transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body.ko-no-transition .ko-sidebar,
+    body.ko-no-transition > main,
+    body.ko-no-transition .ko-collapse-icon {
+        transition: none !important;
+    }
+
+    @media (min-width: 1024px) {
+        body.sidebar-collapsed .ko-sidebar,
+        #koSidebar.sidebar-collapsed {
+            width: 5rem;
+        }
+
+        body.sidebar-collapsed > main {
+            margin-left: 5rem;
+            width: calc(100% - 5rem);
+        }
+
+        body.sidebar-collapsed .ko-sidebar-header {
+            justify-content: center;
+            padding: 1.25rem 0.75rem;
+        }
+
+        body.sidebar-collapsed .ko-brand-text {
+            display: none;
+        }
+
+        body.sidebar-collapsed .ko-collapse-icon {
+            transform: rotate(180deg);
+        }
+
+        body.sidebar-collapsed #koSidebar nav {
+            padding: 1rem 0.625rem;
+        }
+
+        body.sidebar-collapsed #koSidebar nav a {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        body.sidebar-collapsed #koSidebar nav a span {
+            display: none;
+        }
+
+        body.sidebar-collapsed .ko-sidebar-footer {
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            padding: 1rem 0.5rem;
+        }
+
+        body.sidebar-collapsed .ko-user-info {
+            justify-content: center;
+        }
+
+        body.sidebar-collapsed .ko-user-meta {
+            display: none;
+        }
     }
 
     .ko-sidebar::-webkit-scrollbar,
@@ -436,6 +527,53 @@ $curAction     = strtolower($_GET['action'] ?? '');
 
 <!-- JAVASCRIPT -->
 <script>
+    const KO_SIDEBAR_COLLAPSE_KEY = 'kolegaops_sidebar_collapsed';
+
+    function applySidebarCollapseState(isCollapsed) {
+        const sidebar = document.getElementById('koSidebar');
+        const collapseBtn = document.getElementById('koCollapseButton');
+
+        document.body.classList.toggle('sidebar-collapsed', isCollapsed);
+        if (sidebar) {
+            sidebar.classList.toggle('sidebar-collapsed', isCollapsed);
+        }
+
+        if (collapseBtn) {
+            collapseBtn.setAttribute('title', isCollapsed ? 'Perbesar sidebar' : 'Perkecil sidebar');
+            collapseBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        }
+    }
+
+    function toggleSidebarCollapse() {
+        const nextCollapsed = !document.body.classList.contains('sidebar-collapsed');
+        applySidebarCollapseState(nextCollapsed);
+
+        try {
+            localStorage.setItem(KO_SIDEBAR_COLLAPSE_KEY, nextCollapsed ? 'true' : 'false');
+        } catch (e) {
+            // Abaikan jika localStorage tidak tersedia
+        }
+    }
+
+    (function initSidebarCollapseState() {
+        let savedCollapsed = false;
+        try {
+            savedCollapsed = localStorage.getItem(KO_SIDEBAR_COLLAPSE_KEY) === 'true';
+        } catch (e) {
+            savedCollapsed = false;
+        }
+
+        if (savedCollapsed) {
+            document.body.classList.add('ko-no-transition');
+            applySidebarCollapseState(true);
+            requestAnimationFrame(function() {
+                requestAnimationFrame(function() {
+                    document.body.classList.remove('ko-no-transition');
+                });
+            });
+        }
+    })();
+
     function toggleKolegaSidebar() {
         const sidebar = document.getElementById('koSidebar');
 

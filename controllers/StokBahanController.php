@@ -35,50 +35,27 @@ class StokBahanController
 
     public function index(): void
     {
-        require_role([
-            'super_admin',
-            'owner',
-            'admin',
-            'kasir',
-            'pegawai'
-        ]);
+        require_login();
 
-        $role = $this->getRole();
+        $role = normalize_role((string) current_user('role'));
 
-        // Halaman Kasir hanya menampilkan estimasi stok menu.
-        if ($role === 'kasir' || $role === 'pegawai') {
-            $daftarMenu = $this->menuModel->getMenuDenganEstimasiStok();
-
-            $jumlahMenu = count($daftarMenu);
-            $jumlahTersedia = 0;
-            $jumlahMenipis = 0;
-            $jumlahHabis = 0;
-
-            foreach ($daftarMenu as $menu) {
-                $status = $menu['status_ketersediaan'] ?? '';
-
-                if ($status === 'Tersedia') {
-                    $jumlahTersedia++;
-                } elseif ($status === 'Stok Menipis') {
-                    $jumlahMenipis++;
-                } elseif ($status === 'Habis') {
-                    $jumlahHabis++;
-                }
-            }
-
-            $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
-
-            $pesanSuccess = get_flash('success');
-            $pesanError = get_flash('error');
-
-            $pesanSukses = $pesanSuccess;
-
-            require BASE_PATH . '/views/pegawai/stok.php';
+        if ($this->isPengelola()) {
+            $this->stokAdmin();
             return;
         }
 
-        // Data stok bahan baku khusus halaman pengelola.
-        $idUser = (int) current_user('id_user');
+        if ($role === 'kasir' || $role === 'pegawai') {
+            $this->stokPegawai();
+            return;
+        }
+
+        header('Location: index.php?controller=auth&action=login');
+        exit;
+    }
+
+    public function stokAdmin(): void
+    {
+        require_role(['super_admin', 'owner', 'admin']);
 
         $daftarStok = $this->stokBahanModel->getAllStok();
 
@@ -124,11 +101,35 @@ class StokBahanController
         $namaOwner = ucfirst((string) current_user('username'));
         $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
 
-        $pesanSuccess = get_flash('success');
-        $pesanError = get_flash('error');
-        $pesanSukses = $pesanSuccess;
-
         require BASE_PATH . '/views/admin/stok.php';
+    }
+
+    public function stokPegawai(): void
+    {
+        require_role(['kasir', 'pegawai']);
+
+        $daftarMenu = $this->menuModel->getMenuDenganEstimasiStok();
+
+        $jumlahMenu = count($daftarMenu);
+        $jumlahTersedia = 0;
+        $jumlahMenipis = 0;
+        $jumlahHabis = 0;
+
+        foreach ($daftarMenu as $menu) {
+            $status = $menu['status_ketersediaan'] ?? '';
+
+            if ($status === 'Tersedia') {
+                $jumlahTersedia++;
+            } elseif ($status === 'Stok Menipis') {
+                $jumlahMenipis++;
+            } elseif ($status === 'Habis') {
+                $jumlahHabis++;
+            }
+        }
+
+        $tanggal_hari_ini = format_tanggal(date('Y-m-d'));
+
+        require BASE_PATH . '/views/pegawai/stok.php';
     }
 
     public function tambah(): void

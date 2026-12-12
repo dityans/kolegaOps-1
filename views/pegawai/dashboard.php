@@ -76,7 +76,7 @@ $idShift = $shiftBerjalan
       </div>
     <?php endif; ?>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
 
       <div class="bg-brand-navy text-white p-6 rounded-2xl shadow-sm flex flex-col justify-between">
         <p class="text-xs font-bold text-blue-200 uppercase tracking-wider">
@@ -111,22 +111,6 @@ $idShift = $shiftBerjalan
           <?= htmlspecialchars($namaKasir) ?> &bull;
           <?= (int) ($penjualanShiftSaya['jumlah_transaksi'] ?? 0) ?>
           transaksi lunas
-        </p>
-      </div>
-
-      <div class="bg-gradient-to-br from-amber-50 to-orange-50 p-6 rounded-2xl border border-orange-200 shadow-sm flex flex-col justify-between">
-        <p class="text-xs font-bold text-orange-700 uppercase tracking-wider">
-          STOK KRITIS PERHATIAN
-        </p>
-
-        <div class="my-2">
-          <h3 class="text-3xl font-extrabold text-orange-800">
-            <?= $jumlahStokKritis ?> bahan
-          </h3>
-        </div>
-
-        <p class="text-xs text-orange-600 font-medium">
-          Segera koordinasikan restock bahan
         </p>
       </div>
 
@@ -262,108 +246,9 @@ $idShift = $shiftBerjalan
 
         </div>
 
-        <!-- Pembayaran Shift Saya -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-          <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-            <h3 class="font-bold text-slate-900 text-base">
-              Pembayaran shift saya
-            </h3>
-          </div>
-
-          <table class="w-full text-left text-sm">
-            <thead class="bg-brand-darkNavy text-white text-xs uppercase tracking-wider">
-              <tr>
-                <th class="p-3.5 pl-6">METODE PEMBAYARAN</th>
-                <th class="p-3.5 pr-6 text-right">TOTAL PENJUALAN</th>
-              </tr>
-            </thead>
-
-            <tbody class="divide-y divide-slate-100 font-medium text-slate-800">
-              <tr>
-                <td class="p-3.5 pl-6 font-bold text-slate-700">
-                  Cash (Tunai)
-                </td>
-
-                <td class="p-3.5 pr-6 text-right font-extrabold text-brand-navy">
-                  Rp <?= number_format((float) ($rekapPembayaran['total_cash'] ?? 0), 0, ',', '.') ?>
-                </td>
-              </tr>
-
-              <tr>
-                <td class="p-3.5 pl-6 font-bold text-slate-700">
-                  QRIS (Nontunai)
-                </td>
-
-                <td class="p-3.5 pr-6 text-right font-extrabold text-brand-navy">
-                  Rp <?= number_format((float) ($rekapPembayaran['total_qris'] ?? 0), 0, ',', '.') ?>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-        </div>
-
       </div>
 
       <div class="lg:col-span-5 space-y-6">
-
-        <!-- Stok Perlu Perhatian -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-          <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <h3 class="font-bold text-slate-900 text-base">
-              Stok perlu perhatian
-            </h3>
-
-            <a
-              href="index.php?controller=stok_bahan&action=index"
-              class="text-xs font-bold text-brand-navy hover:underline">
-              Lihat stok &rarr;
-            </a>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-brand-darkNavy text-white text-xs uppercase tracking-wider">
-                <tr>
-                  <th class="p-3 pl-6">BAHAN BAKU MENU</th>
-                  <th class="p-3">SISA</th>
-                  <th class="p-3 pr-6 text-right">MINIMUM</th>
-                </tr>
-              </thead>
-
-              <tbody class="divide-y divide-slate-100 font-medium text-slate-800">
-                <?php if (empty($stokKritis)): ?>
-                  <tr>
-                    <td colspan="3" class="p-4 text-center text-slate-400 italic">
-                      Semua stok bahan dalam kondisi aman.
-                    </td>
-                  </tr>
-                <?php else: ?>
-                  <?php foreach (array_slice($stokKritis, 0, 4) as $s): ?>
-                    <tr class="hover:bg-amber-50/40 transition">
-                      <td class="p-3 pl-6 font-bold text-orange-600">
-                        <?= htmlspecialchars($s['nama_bahan']) ?>
-                      </td>
-
-                      <td class="p-3 font-semibold">
-                        <?= number_format((float) $s['stok_bahan'], 0, ',', '.') ?>
-                        <?= htmlspecialchars($s['satuan']) ?>
-                      </td>
-
-                      <td class="p-3 pr-6 text-right text-slate-500">
-                        <?= number_format((float) $s['minimum_stok'], 0, ',', '.') ?>
-                        <?= htmlspecialchars($s['satuan']) ?>
-                      </td>
-                    </tr>
-                  <?php endforeach; ?>
-                <?php endif; ?>
-              </tbody>
-            </table>
-          </div>
-
-        </div>
 
         <!-- Pengeluaran Shift Saya -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -428,6 +313,46 @@ $idShift = $shiftBerjalan
 
         </div>
 
+        <!-- Pembayaran Shift Saya -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+
+          <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+            <h3 class="font-bold text-slate-900 text-base">
+              Pembayaran shift saya
+            </h3>
+          </div>
+
+          <table class="w-full text-left text-sm">
+            <thead class="bg-brand-darkNavy text-white text-xs uppercase tracking-wider">
+              <tr>
+                <th class="p-3.5 pl-6">METODE PEMBAYARAN</th>
+                <th class="p-3.5 pr-6 text-right">TOTAL PENJUALAN</th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-100 font-medium text-slate-800">
+              <tr>
+                <td class="p-3.5 pl-6 font-bold text-slate-700">
+                  Cash (Tunai)
+                </td>
+
+                <td class="p-3.5 pr-6 text-right font-extrabold text-brand-navy">
+                  Rp <?= number_format((float) ($rekapPembayaran['total_cash'] ?? 0), 0, ',', '.') ?>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="p-3.5 pl-6 font-bold text-slate-700">
+                  QRIS (Nontunai)
+                </td>
+
+                <td class="p-3.5 pr-6 text-right font-extrabold text-brand-navy">
+                  Rp <?= number_format((float) ($rekapPembayaran['total_qris'] ?? 0), 0, ',', '.') ?>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 

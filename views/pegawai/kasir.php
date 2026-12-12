@@ -574,7 +574,9 @@ $shiftBerjalan = !empty($shiftBerjalan);
         <div class="px-5 py-4 bg-slate-50 border-t border-slate-100 flex gap-2.5 shrink-0">
           <button type="button" onclick="cetakStruk()"
                   class="flex-1 bg-brand-navy hover:bg-brand-lightNavy text-white px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-            <span>🖨️</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer preview-icon">
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>
+            </svg>
             <span>Cetak Struk</span>
           </button>
           <button type="button" onclick="selesaiTransaksi()"
@@ -1080,8 +1082,8 @@ function renderMenu() {
         el.innerHTML = `
           <div class="flex-1 min-w-0">
             <p class="font-bold text-slate-800 text-sm leading-snug truncate">${escapeHtml(item.nama)}</p>
-            ${opsiRingkasan ? `<p class="text-[11px] text-slate-600 mt-0.5">🔸 ${opsiRingkasan}</p>` : ''}
-            ${addonRingkasan ? `<p class="text-[11px] text-blue-600 mt-0.5">✨ ${addonRingkasan}</p>` : ''}
+            ${opsiRingkasan ? `<p class="text-[11px] text-slate-600 mt-0.5"> • ${opsiRingkasan}</p>` : ''}
+            ${addonRingkasan ? `<p class="text-[11px] text-blue-600 mt-0.5"> + ${addonRingkasan}</p>` : ''}
             ${item.catatan ? `<p class="text-[11px] text-amber-700 italic mt-0.5">📝 "${escapeHtml(item.catatan)}"</p>` : ''}
             <p class="text-[11px] text-slate-400 mt-1">${formatRupiah(item.harga_satuan)} / porsi</p>
           </div>
@@ -1332,15 +1334,19 @@ function renderMenu() {
         const subtotalIt  = parseFloat(it.subtotal || hargaSatuan * qty);
 
         const div = document.createElement('div');
-        // Ringkasan opsi + addon dari catatan_item atau opsi_addon
+        // Ringkasan opsi, addon, dan catatan khusus item
         let keterangan = '';
         if (it.opsi_addon && it.opsi_addon.length > 0) {
           const opsiList  = it.opsi_addon.filter(x => x.jenis === 'opsi').map(x => escapeHtml(x.nama_pilihan));
           const addonList = it.opsi_addon.filter(x => x.jenis === 'addon').map(x => escapeHtml(x.nama_pilihan));
-          if (opsiList.length)  keterangan += `🔸 ${opsiList.join(' • ')}<br>`;
-          if (addonList.length) keterangan += `✨ ${addonList.join(', ')}<br>`;
-        } else if (it.catatan_item) {
-          keterangan = `<span class="text-slate-500 italic">${escapeHtml(it.catatan_item)}</span><br>`;
+          if (opsiList.length)  keterangan += ` • ${opsiList.join(' • ')}<br>`;
+          if (addonList.length) keterangan += ` + ${addonList.join(', ')}<br>`;
+        }
+        const catatanKhusus = (it.catatan || '').trim();
+        if (catatanKhusus !== '') {
+          keterangan += `<span class="text-slate-600 italic">Catatan: ${escapeHtml(catatanKhusus)}</span><br>`;
+        } else if ((!it.opsi_addon || it.opsi_addon.length === 0) && it.catatan_item) {
+          keterangan += `<span class="text-slate-500 italic">${escapeHtml(it.catatan_item)}</span><br>`;
         }
 
         div.innerHTML = `
@@ -1386,16 +1392,11 @@ function renderMenu() {
 
     // ─── CETAK STRUK ─────────────────────────────────────
     function cetakStruk() {
-      // Clone isi struk ke printArea
+      // Clone isi struk ke printArea (#strukBody sudah memuat header WARKOP KOLEGA)
       const strukturBody  = document.getElementById('strukBody').innerHTML;
       const printArea     = document.getElementById('printArea');
 
-      printArea.innerHTML = `
-        <div style="text-align:center;margin-bottom:12px;">
-          <div style="font-size:14px;font-weight:900;">WARKOP KOLEGA</div>
-          <div style="font-size:10px;color:#666;">KolegaOps POS System</div>
-        </div>
-        ${strukturBody}`;
+      printArea.innerHTML = strukturBody;
 
       window.print();
     }

@@ -257,10 +257,12 @@ class TransaksiModel
 
         $sqlItems = "
             SELECT
+                dt.id_detail,
                 dt.id_transaksi,
                 dt.jumlah AS qty,
                 dt.subtotal,
                 dt.harga_satuan,
+                dt.catatan_item,
                 COALESCE(m.nama_menu, 'Menu Dihapus') AS nama
             FROM detail_transaksi dt
             LEFT JOIN menu m ON dt.id_menu = m.id_menu
@@ -273,14 +275,43 @@ class TransaksiModel
 
         $allItems = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
 
+        $opsiMap = [];
+        if (!empty($allItems)) {
+            $detailIds = array_map('intval', array_column($allItems, 'id_detail'));
+            $inDetailClause = implode(',', array_fill(0, count($detailIds), '?'));
+            $sqlOpsi = "
+                SELECT
+                    id_detail,
+                    id_detail_opsi,
+                    jenis,
+                    id_referensi,
+                    nama_pilihan,
+                    harga_tambahan
+                FROM detail_transaksi_opsi
+                WHERE id_detail IN ({$inDetailClause})
+                ORDER BY jenis DESC, id_detail_opsi ASC
+            ";
+            $stmtOpsi = $this->pdo->prepare($sqlOpsi);
+            $stmtOpsi->execute($detailIds);
+
+            foreach ($stmtOpsi->fetchAll(PDO::FETCH_ASSOC) as $opsiRow) {
+                $opsiMap[(int) $opsiRow['id_detail']][] = $opsiRow;
+            }
+        }
+
         $itemsMap = [];
 
         foreach ($allItems as $item) {
+            $idDetail = (int) $item['id_detail'];
             $itemsMap[$item['id_transaksi']][] = [
-                'nama' => $item['nama'],
-                'qty' => (int) $item['qty'],
-                'subtotal' => (float) $item['subtotal'],
+                'id_detail'    => $idDetail,
+                'nama'         => $item['nama'],
+                'qty'          => (int) $item['qty'],
+                'subtotal'     => (float) $item['subtotal'],
                 'harga_satuan' => (float) $item['harga_satuan'],
+                'catatan_item' => $item['catatan_item'],
+                'catatan'      => $this->extractCatatanFromDetail($item['catatan_item'] ?? null),
+                'opsi_addon'   => $opsiMap[$idDetail] ?? [],
             ];
         }
 
@@ -288,26 +319,35 @@ class TransaksiModel
 
         foreach ($daftarTrx as $trx) {
             $tId = $trx['id_transaksi'];
+            $kodeTrx = $trx['kode_transaksi'] ?: 'TRX-' . $trx['id_transaksi'];
+            $totalTrx = (float) $trx['total'];
 
             $hasil[] = [
-                'id_transaksi' => (int) $trx['id_transaksi'],
-                'id' => $trx['kode_transaksi'] ?: 'TRX-' . $trx['id_transaksi'],
-                'kode' => $trx['kode_transaksi'],
-                'waktu' => $trx['waktu'],
-                'tanggal' => $trx['tanggal'],
-                'tgl_teks' => function_exists('format_tanggal')
+                'id_transaksi'      => (int) $trx['id_transaksi'],
+                'id'                => $kodeTrx,
+                'kode'              => $trx['kode_transaksi'],
+                'kode_transaksi'    => $kodeTrx,
+                'waktu'             => $trx['waktu'],
+                'tanggal'           => $trx['tanggal'],
+                'tgl_teks'          => function_exists('format_tanggal')
                     ? format_tanggal($trx['tanggal'])
                     : $trx['tanggal'],
-                'shift' => $trx['nama_shift'] . ' · ' . ucfirst($trx['nama_kasir']),
-                'nama_shift' => $trx['nama_shift'],
-                'nama_kasir' => $trx['nama_kasir'],
-                'metode' => strtolower(trim($trx['metode_pembayaran'])) === 'qris'
+                'shift'             => $trx['nama_shift'] . ' · ' . ucfirst($trx['nama_kasir']),
+                'nama_shift'        => $trx['nama_shift'],
+                'nama_kasir'        => $trx['nama_kasir'],
+                'metode'            => strtolower(trim($trx['metode_pembayaran'])) === 'qris'
                     ? 'QRIS'
                     : 'Cash',
-                'total' => (float) $trx['total'],
-                'status' => 'Lunas',
-                'customer' => $trx['nama_customer'] ?? '-',
-                'items' => $itemsMap[$tId] ?? [],
+                'subtotal'          => (float) ($trx['subtotal'] ?? $totalTrx),
+                'diskon'            => (float) ($trx['diskon'] ?? 0),
+                'total'             => $totalTrx,
+                'nominal_bayar'     => (float) ($trx['nominal_bayar'] ?? $totalTrx),
+                'kembalian'         => (float) ($trx['kembalian'] ?? 0),
+                'status'            => 'Lunas',
+                'customer'          => $trx['nama_customer'] ?? '-',
+                'nama_customer'     => $trx['nama_customer'] ?? null,
+                'catatan_transaksi' => $trx['catatan_transaksi'] ?? null,
+                'items'             => $itemsMap[$tId] ?? [],
             ];
         }
 
@@ -641,7 +681,7 @@ class TransaksiModel
                 $totalItemKalkulasi += $jumlah;
 
                 // Gabungkan ringkasan opsi, add-on, dan catatan item.
-                $catatanMurni = !empty($item['catatan'])
+                $catatanMurni = isset($item['catatan'])
                     ? trim((string) $item['catatan'])
                     : '';
 
@@ -1175,6 +1215,7 @@ class TransaksiModel
             ]);
 
             $it['opsi_addon'] = $stmtOpsi->fetchAll(PDO::FETCH_ASSOC);
+            $it['catatan']    = $this->extractCatatanFromDetail($it['catatan_item'] ?? null);
         }
 
         unset($it);
@@ -1182,5 +1223,22 @@ class TransaksiModel
         $trx['items'] = $items;
 
         return $trx;
+    }
+
+    /**
+     * Mengekstrak catatan khusus item dari string gabungan catatan_item.
+     */
+    private function extractCatatanFromDetail(?string $catatanItem): ?string
+    {
+        if (empty($catatanItem)) {
+            return null;
+        }
+
+        if (preg_match('/(?:^|\|\s*)Catatan:\s*(.+)$/su', $catatanItem, $matches)) {
+            $trimmed = trim($matches[1]);
+            return $trimmed !== '' ? $trimmed : null;
+        }
+
+        return null;
     }
 }

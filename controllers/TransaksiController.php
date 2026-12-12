@@ -168,7 +168,9 @@ class TransaksiController
                 }
             }
 
-            $catatanItem = !empty($item['catatan']) ? trim((string) $item['catatan']) : null;
+            $catatanItem = isset($item['catatan']) && trim((string) $item['catatan']) !== ''
+                ? trim((string) $item['catatan'])
+                : null;
 
             $itemsBersih[] = [
                 'id_menu' => $idMenu,
@@ -390,7 +392,9 @@ class TransaksiController
                 }
             }
 
-            $catatanItem = !empty($item['catatan']) ? trim((string) $item['catatan']) : null;
+            $catatanItem = isset($item['catatan']) && trim((string) $item['catatan']) !== ''
+                ? trim((string) $item['catatan'])
+                : null;
 
             $itemsBersih[] = [
                 'id_menu'   => $idMenu,

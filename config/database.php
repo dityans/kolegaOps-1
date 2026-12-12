@@ -20,5 +20,14 @@ try {
 
 } catch (PDOException $e) {
     http_response_code(500);
-    die("Koneksi database gagal: " . $e->getMessage());
+
+    // Catat detail error ke log server (bukan ke layar pengguna)
+    error_log('Koneksi database gagal: ' . $e->getMessage());
+
+    // Di produksi, tampilkan pesan umum tanpa membocorkan detail sistem.
+    if (($config['app_env'] ?? 'development') === 'production') {
+        die('Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi.');
+    }
+
+    die('Koneksi database gagal: ' . $e->getMessage());
 }

@@ -29,10 +29,26 @@ if (file_exists($envFile)) {
 $timezone = getenv('APP_TIMEZONE') ?: 'Asia/Jakarta';
 date_default_timezone_set($timezone);
 
+// -----------------------------------------------------------------------------
+// Penanganan Error Berdasarkan Lingkungan (Environment)
+// Di produksi, error disembunyikan dari layar dan dialihkan ke log server agar
+// detail sistem (termasuk kredensial database) tidak bocor ke pengguna.
+// -----------------------------------------------------------------------------
+$appEnv = getenv('APP_ENV') ?: 'development';
+
+if ($appEnv === 'production') {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+    error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
+} else {
+    ini_set('display_errors', '1');
+    error_reporting(E_ALL);
+}
+
 return [
     'app_name'     => getenv('APP_NAME')     ?: 'KolegaOPS',
     'app_url'      => getenv('APP_URL')      ?: 'http://localhost/KolegaOPS',
-    'app_env'      => getenv('APP_ENV')      ?: 'development',
+    'app_env'      => $appEnv,
     'app_timezone' => $timezone,
 
     'db_host'      => getenv('DB_HOST')      ?: '127.0.0.1',

@@ -127,6 +127,15 @@ class MenuModel
                 return $stmt->rowCount() >= 0 ? $id : false;
             }
 
+            // Pastikan sequence id_menu sinkron dengan MAX(id_menu) sebelum INSERT.
+            $this->pdo->query("
+                SELECT setval(
+                    pg_get_serial_sequence('menu', 'id_menu'),
+                    COALESCE((SELECT MAX(id_menu) FROM menu), 0) + 1,
+                    false
+                )
+            ");
+
             $sql = "
                 INSERT INTO menu (
                     nama_menu,
@@ -166,11 +175,17 @@ class MenuModel
     }
 
     /**
-     * Menghapus produk.
+     * Menghapus produk beserta resepnya.
      */
     public function hapusMenu(int $id): bool
     {
         try {
+            $stmtResep = $this->pdo->prepare("
+                DELETE FROM resep
+                WHERE id_menu = :id_menu
+            ");
+            $stmtResep->execute([':id_menu' => $id]);
+
             $sql = "DELETE FROM menu WHERE id_menu = :id";
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute([':id' => $id]);
@@ -438,341 +453,6 @@ class MenuModel
         return $rows;
     }
 
-    // PENGELOLAAN KUSTOMISASI PRODUK
-
-    /**
-     * Mengambil kelompok kustomisasi beserta pilihan-pilihannya.
-     */
-    public function getKustomisasiByMenu(
-        int $idMenu,
-        bool $hanyaAktif = false
-    ): array {
-        $filterKelompok = $hanyaAktif
-            ? "AND ok.status = TRUE"
-            : "";
-
-        $filterPilihan = $hanyaAktif
-            ? "AND dok.status = TRUE"
-            : "";
-
-        $sql = "
-            SELECT
-                ok.id_opsi,
-                ok.id_menu,
-                ok.nama_opsi,
-                ok.tipe_pilihan,
-                ok.wajib_dipilih,
-                ok.urutan AS urutan_kelompok,
-                ok.status AS status_kelompok,
-
-                dok.id_detail_opsi,
-                dok.nama_pilihan,
-                dok.harga_tambahan,
-                dok.urutan AS urutan_pilihan,
-                dok.status AS status_pilihan
-
-            FROM opsi_kustomisasi ok
-
-            LEFT JOIN detail_opsi_kustomisasi dok
-                ON ok.id_opsi = dok.id_opsi
-                $filterPilihan
-
-            WHERE ok.id_menu = :id_menu
-                $filterKelompok
-
-            ORDER BY
-                ok.urutan ASC,
-                ok.id_opsi ASC,
-                dok.urutan ASC,
-                dok.id_detail_opsi ASC
-        ";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([':id_menu' => $idMenu]);
-
-        $hasil = [];
-        $indexKelompok = [];
-
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $idOpsi = (int) $row['id_opsi'];
-
-            if (!isset($indexKelompok[$idOpsi])) {
-                $indexKelompok[$idOpsi] = count($hasil);
-
-                $hasil[] = [
-                    'id_opsi' => $idOpsi,
-                    'id_menu' => (int) $row['id_menu'],
-                    'nama_opsi' => $row['nama_opsi'],
-                    'tipe_pilihan' => $row['tipe_pilihan'],
-                    'wajib_dipilih' => $row['wajib_dipilih'],
-                    'urutan' => (int) $row['urutan_kelompok'],
-                    'status' => $row['status_kelompok'],
-                    'pilihan' => [],
-                ];
-            }
-
-            if ($row['id_detail_opsi'] !== null) {
-                $index = $indexKelompok[$idOpsi];
-
-                $hasil[$index]['pilihan'][] = [
-                    'id_detail_opsi' => (int) $row['id_detail_opsi'],
-                    'nama_pilihan' => $row['nama_pilihan'],
-                    'harga_tambahan' => (float) $row['harga_tambahan'],
-                    'urutan' => (int) $row['urutan_pilihan'],
-                    'status' => $row['status_pilihan'],
-                ];
-            }
-        }
-
-        return $hasil;
-    }
-
-    /**
-     * Menyimpan atau mengubah kelompok kustomisasi.
-     */
-    public function simpanKelompokKustomisasi(array $data): int|false
-    {
-        $idOpsi = isset($data['id_opsi']) && (int) $data['id_opsi'] > 0
-            ? (int) $data['id_opsi']
-            : null;
-
-        $idMenu = (int) ($data['id_menu'] ?? 0);
-        $nama = trim($data['nama_opsi'] ?? '');
-        $tipe = $data['tipe_pilihan'] ?? 'single';
-        $wajib = filter_var(
-            $data['wajib_dipilih'] ?? false,
-            FILTER_VALIDATE_BOOLEAN
-        );
-        $urutan = (int) ($data['urutan'] ?? 0);
-        $status = filter_var(
-            $data['status'] ?? true,
-            FILTER_VALIDATE_BOOLEAN
-        );
-
-        if ($idMenu <= 0 || $nama === '') {
-            return false;
-        }
-
-        if (!in_array($tipe, ['single', 'multiple'], true)) {
-            return false;
-        }
-
-        try {
-            if ($idOpsi !== null) {
-                $sql = "
-                    UPDATE opsi_kustomisasi
-                    SET nama_opsi = :nama,
-                        tipe_pilihan = :tipe,
-                        wajib_dipilih = :wajib,
-                        urutan = :urutan,
-                        status = :status
-                    WHERE id_opsi = :id_opsi
-                      AND id_menu = :id_menu
-                ";
-
-                $stmt = $this->pdo->prepare($sql);
-                $stmt->execute([
-                    ':nama' => $nama,
-                    ':tipe' => $tipe,
-                    ':wajib' => $wajib,
-                    ':urutan' => $urutan,
-                    ':status' => $status,
-                    ':id_opsi' => $idOpsi,
-                    ':id_menu' => $idMenu,
-                ]);
-
-                return $stmt->rowCount() >= 0 ? $idOpsi : false;
-            }
-
-            $sql = "
-                INSERT INTO opsi_kustomisasi (
-                    id_menu,
-                    nama_opsi,
-                    tipe_pilihan,
-                    wajib_dipilih,
-                    urutan,
-                    status
-                )
-                VALUES (
-                    :id_menu,
-                    :nama,
-                    :tipe,
-                    :wajib,
-                    :urutan,
-                    :status
-                )
-                RETURNING id_opsi
-            ";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([
-                ':id_menu' => $idMenu,
-                ':nama' => $nama,
-                ':tipe' => $tipe,
-                ':wajib' => $wajib,
-                ':urutan' => $urutan,
-                ':status' => $status,
-            ]);
-
-            return (int) $stmt->fetchColumn();
-
-        } catch (PDOException $e) {
-            error_log(
-                '[MenuModel::simpanKelompokKustomisasi] ' .
-                $e->getMessage()
-            );
-            return false;
-        }
-    }
-
-    /**
-     * Menyimpan atau mengubah pilihan kustomisasi.
-     */
-    public function simpanPilihanKustomisasi(array $data): int|false
-    {
-        $idDetail = isset($data['id_detail_opsi'])
-            && (int) $data['id_detail_opsi'] > 0
-            ? (int) $data['id_detail_opsi']
-            : null;
-
-        $idOpsi = (int) ($data['id_opsi'] ?? 0);
-        $nama = trim($data['nama_pilihan'] ?? '');
-        $harga = (float) ($data['harga_tambahan'] ?? 0);
-        $urutan = (int) ($data['urutan'] ?? 0);
-        $status = filter_var(
-            $data['status'] ?? true,
-            FILTER_VALIDATE_BOOLEAN
-        );
-
-        if ($idOpsi <= 0 || $nama === '' || $harga < 0) {
-            return false;
-        }
-
-        try {
-            if ($idDetail !== null) {
-                $sql = "
-                    UPDATE detail_opsi_kustomisasi
-                    SET nama_pilihan = :nama,
-                        harga_tambahan = :harga,
-                        urutan = :urutan,
-                        status = :status
-                    WHERE id_detail_opsi = :id_detail
-                      AND id_opsi = :id_opsi
-                ";
-
-                $stmt = $this->pdo->prepare($sql);
-                $stmt->execute([
-                    ':nama' => $nama,
-                    ':harga' => $harga,
-                    ':urutan' => $urutan,
-                    ':status' => $status,
-                    ':id_detail' => $idDetail,
-                    ':id_opsi' => $idOpsi,
-                ]);
-
-                return $stmt->rowCount() >= 0 ? $idDetail : false;
-            }
-
-            $sql = "
-                INSERT INTO detail_opsi_kustomisasi (
-                    id_opsi,
-                    nama_pilihan,
-                    harga_tambahan,
-                    urutan,
-                    status
-                )
-                VALUES (
-                    :id_opsi,
-                    :nama,
-                    :harga,
-                    :urutan,
-                    :status
-                )
-                RETURNING id_detail_opsi
-            ";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([
-                ':id_opsi' => $idOpsi,
-                ':nama' => $nama,
-                ':harga' => $harga,
-                ':urutan' => $urutan,
-                ':status' => $status,
-            ]);
-
-            return (int) $stmt->fetchColumn();
-
-        } catch (PDOException $e) {
-            error_log(
-                '[MenuModel::simpanPilihanKustomisasi] ' .
-                $e->getMessage()
-            );
-            return false;
-        }
-    }
-
-    /**
-     * Menghapus kelompok kustomisasi.
-     */
-    public function hapusKelompokKustomisasi(
-        int $idOpsi,
-        int $idMenu
-    ): bool {
-        try {
-            $sql = "
-                DELETE FROM opsi_kustomisasi
-                WHERE id_opsi = :id_opsi
-                  AND id_menu = :id_menu
-            ";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([
-                ':id_opsi' => $idOpsi,
-                ':id_menu' => $idMenu,
-            ]);
-
-            return $stmt->rowCount() > 0;
-
-        } catch (PDOException $e) {
-            error_log(
-                '[MenuModel::hapusKelompokKustomisasi] ' .
-                $e->getMessage()
-            );
-            return false;
-        }
-    }
-
-    /**
-     * Menghapus satu pilihan kustomisasi.
-     */
-    public function hapusPilihanKustomisasi(
-        int $idDetail,
-        int $idOpsi
-    ): bool {
-        try {
-            $sql = "
-                DELETE FROM detail_opsi_kustomisasi
-                WHERE id_detail_opsi = :id_detail
-                  AND id_opsi = :id_opsi
-            ";
-
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([
-                ':id_detail' => $idDetail,
-                ':id_opsi' => $idOpsi,
-            ]);
-
-            return $stmt->rowCount() > 0;
-
-        } catch (PDOException $e) {
-            error_log(
-                '[MenuModel::hapusPilihanKustomisasi] ' .
-                $e->getMessage()
-            );
-            return false;
-        }
-    }
-
     // FITUR MENU_OPSI, MENU_OPSI_BAHAN & MENU_ADDON
 
     /**
@@ -992,5 +672,219 @@ class MenuModel
         }
 
         return $result;
+    }
+
+    // BAHAN BAKU, RESEP, OPSI VARIAN & ADD-ON MENU
+
+    /**
+     * Mengambil daftar seluruh bahan baku untuk form resep.
+     */
+    public function getDaftarBahanBaku(): array
+    {
+        $sql = "
+            SELECT id_bahan, nama_bahan, satuan
+            FROM bahan_baku
+            ORDER BY nama_bahan ASC
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Mengambil daftar master add-on aktif beserta info bahan untuk checklist pemetaan menu.
+     */
+    public function getDaftarAddonAktif(): array
+    {
+        $sql = "
+            SELECT a.id_addon, a.nama_addon, a.harga, a.id_bahan, a.jumlah_pemakaian, b.nama_bahan, b.satuan
+            FROM addon a
+            LEFT JOIN bahan_baku b ON a.id_bahan = b.id_bahan
+            WHERE LOWER(a.status) = 'aktif'
+            ORDER BY a.nama_addon ASC
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Mengambil data resep berdasarkan ID menu.
+     */
+    public function getResepByMenu(int $idMenu): array
+    {
+        $sql = "
+            SELECT id_bahan, jumlah_pemakaian
+            FROM resep
+            WHERE id_menu = :id_menu
+            ORDER BY id_resep ASC
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':id_menu' => $idMenu]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Menyimpan atau memperbarui resep menu.
+     */
+    public function simpanResepMenu(int $idMenu, array $resepBahan, array $resepTakaran): void
+    {
+        $stmtDeleteResep = $this->pdo->prepare("
+            DELETE FROM resep
+            WHERE id_menu = :id_menu
+        ");
+        $stmtDeleteResep->execute([':id_menu' => $idMenu]);
+
+        if (empty($resepBahan)) {
+            return;
+        }
+
+        $resepTerkumpul = [];
+        foreach ($resepBahan as $index => $idBahan) {
+            $idBahanInt = (int) $idBahan;
+            $takaran = (float) ($resepTakaran[$index] ?? 0);
+
+            if ($idBahanInt > 0 && $takaran > 0) {
+                $resepTerkumpul[$idBahanInt] = ($resepTerkumpul[$idBahanInt] ?? 0) + $takaran;
+            }
+        }
+
+        if (empty($resepTerkumpul)) {
+            return;
+        }
+
+        $stmtInsertResep = $this->pdo->prepare("
+            INSERT INTO resep (
+                id_menu,
+                id_bahan,
+                jumlah_pemakaian
+            )
+            VALUES (
+                :id_menu,
+                :id_bahan,
+                :jumlah_pemakaian
+            )
+        ");
+
+        foreach ($resepTerkumpul as $idBahanInt => $takaran) {
+            $stmtInsertResep->execute([
+                ':id_menu' => $idMenu,
+                ':id_bahan' => $idBahanInt,
+                ':jumlah_pemakaian' => $takaran,
+            ]);
+        }
+    }
+
+    /**
+     * Menyimpan atau memperbarui opsi varian beserta bahan terikat untuk menu.
+     */
+    public function simpanOpsiVarianMenu(int $idMenu, array $grupOpsiInput): void
+    {
+        // Hapus opsi lama menu ini (ON DELETE CASCADE otomatis membersihkan menu_opsi_bahan)
+        $stmtHapusOpsi = $this->pdo->prepare("DELETE FROM menu_opsi WHERE id_menu = :id_menu");
+        $stmtHapusOpsi->execute([':id_menu' => $idMenu]);
+
+        if (empty($grupOpsiInput)) {
+            return;
+        }
+
+        $stmtInsertOpsi = $this->pdo->prepare("
+            INSERT INTO menu_opsi (id_menu, grup_opsi, nama_opsi, tambahan_harga, is_default)
+            VALUES (:id_menu, :grup_opsi, :nama_opsi, :tambahan_harga, :is_default)
+            RETURNING id_opsi
+        ");
+
+        $stmtInsertOpsiBahan = $this->pdo->prepare("
+            INSERT INTO menu_opsi_bahan (id_opsi, id_bahan, faktor_pengali)
+            VALUES (:id_opsi, :id_bahan, :faktor_pengali)
+            ON CONFLICT (id_opsi, id_bahan) DO UPDATE SET faktor_pengali = EXCLUDED.faktor_pengali
+        ");
+
+        foreach ($grupOpsiInput as $grup) {
+            $namaGrup = trim((string) ($grup['nama_grup'] ?? ''));
+            if ($namaGrup === '') {
+                continue;
+            }
+
+            $daftarOpsi = $grup['opsi'] ?? [];
+            if (!is_array($daftarOpsi)) {
+                continue;
+            }
+
+            $defaultIndex = isset($grup['default_opsi']) ? (int) $grup['default_opsi'] : -1;
+
+            foreach ($daftarOpsi as $oIndex => $opsi) {
+                $namaOpsi = trim((string) ($opsi['nama_opsi'] ?? ''));
+                if ($namaOpsi === '') {
+                    continue;
+                }
+
+                $tambahanHarga = max(0, (float) ($opsi['tambahan_harga'] ?? 0));
+                $isDefault = ($defaultIndex === (int) $oIndex) || !empty($opsi['is_default']);
+
+                $stmtInsertOpsi->execute([
+                    ':id_menu' => $idMenu,
+                    ':grup_opsi' => $namaGrup,
+                    ':nama_opsi' => $namaOpsi,
+                    ':tambahan_harga' => $tambahanHarga,
+                    ':is_default' => $isDefault ? 'true' : 'false',
+                ]);
+
+                $idOpsiBaru = (int) $stmtInsertOpsi->fetchColumn();
+
+                $daftarBahan = $opsi['bahan'] ?? [];
+                if (is_array($daftarBahan)) {
+                    foreach ($daftarBahan as $b) {
+                        $idBahan = (int) ($b['id_bahan'] ?? 0);
+                        $faktor = isset($b['faktor_pengali']) && $b['faktor_pengali'] !== ''
+                            ? (float) $b['faktor_pengali']
+                            : 1.00;
+
+                        if ($idBahan > 0) {
+                            $stmtInsertOpsiBahan->execute([
+                                ':id_opsi' => $idOpsiBaru,
+                                ':id_bahan' => $idBahan,
+                                ':faktor_pengali' => $faktor,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Menyimpan atau memperbarui pemetaan master add-on pada menu.
+     */
+    public function simpanMenuAddon(int $idMenu, array $addonIds): void
+    {
+        $stmtHapusMenuAddon = $this->pdo->prepare("DELETE FROM menu_addon WHERE id_menu = :id_menu");
+        $stmtHapusMenuAddon->execute([':id_menu' => $idMenu]);
+
+        if (empty($addonIds)) {
+            return;
+        }
+
+        $stmtInsertMenuAddon = $this->pdo->prepare("
+            INSERT INTO menu_addon (id_menu, id_addon)
+            VALUES (:id_menu, :id_addon)
+            ON CONFLICT DO NOTHING
+        ");
+
+        foreach ($addonIds as $idAddon) {
+            $idAddon = (int) $idAddon;
+            if ($idAddon > 0) {
+                $stmtInsertMenuAddon->execute([
+                    ':id_menu' => $idMenu,
+                    ':id_addon' => $idAddon,
+                ]);
+            }
+        }
     }
 }

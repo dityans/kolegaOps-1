@@ -74,28 +74,14 @@ class MenuController
         $formKey = $isEdit ? "edit_{$id}" : 'tambah';
 
         // Ambil daftar bahan baku untuk form resep.
-        $stmtBahan = $this->pdo->query("
-            SELECT id_bahan, nama_bahan, satuan
-            FROM bahan_baku
-            ORDER BY nama_bahan ASC
-        ");
-
-        $daftarBahan = $stmtBahan->fetchAll(PDO::FETCH_ASSOC);
+        $daftarBahan = $this->menuModel->getDaftarBahanBaku();
 
         $dataResepAktif = [];
-        $dataKustomisasiAktif = [];
         $dataOpsiVarianAktif = [];
         $dataMenuAddonIds = [];
 
         // Ambil daftar master add-on aktif untuk checklist pemetaan
-        $stmtAddon = $this->pdo->query("
-            SELECT a.id_addon, a.nama_addon, a.harga, a.id_bahan, a.jumlah_pemakaian, b.nama_bahan, b.satuan
-            FROM addon a
-            LEFT JOIN bahan_baku b ON a.id_bahan = b.id_bahan
-            WHERE LOWER(a.status) = 'aktif'
-            ORDER BY a.nama_addon ASC
-        ");
-        $daftarMasterAddon = $stmtAddon->fetchAll(PDO::FETCH_ASSOC);
+        $daftarMasterAddon = $this->menuModel->getDaftarAddonAktif();
 
         // Ambil data produk saat mode edit.
         if ($isEdit) {
@@ -112,25 +98,13 @@ class MenuController
             $dataProduk['nama_menu'] = $dataProduk['nama'];
 
             // Ambil resep produk.
-            $stmtResep = $this->pdo->prepare("
-                SELECT id_bahan, jumlah_pemakaian
-                FROM resep
-                WHERE id_menu = :id_menu
-                ORDER BY id_resep ASC
-            ");
-
-            $stmtResep->execute([':id_menu' => $id]);
-            $dataResepAktif = $stmtResep->fetchAll(PDO::FETCH_ASSOC);
+            $dataResepAktif = $this->menuModel->getResepByMenu($id);
 
             // Ambil opsi varian baru beserta bahan terikat
             $dataOpsiVarianAktif = $this->menuModel->getOpsiVarianByMenu($id);
 
             // Ambil mapping add-on aktif
             $dataMenuAddonIds = $this->menuModel->getMenuAddonIds($id);
-
-            // Ambil kelompok kustomisasi dan pilihan produk lama (kompatibilitas)
-            $dataKustomisasiAktif = $this->menuModel
-                ->getKustomisasiByMenu($id, false);
 
         } else {
             $dataProduk = [
@@ -217,137 +191,25 @@ class MenuController
                 $idMenu = (int) $idMenu;
 
                 // 2. Perbarui resep produk.
-                $stmtDeleteResep = $this->pdo->prepare("
-                    DELETE FROM resep
-                    WHERE id_menu = :id_menu
-                ");
-
-                $stmtDeleteResep->execute([':id_menu' => $idMenu]);
-
-                if (
-                    isset($_POST['resep_bahan']) &&
-                    is_array($_POST['resep_bahan'])
-                ) {
-                    $stmtInsertResep = $this->pdo->prepare("
-                        INSERT INTO resep (
-                            id_menu,
-                            id_bahan,
-                            jumlah_pemakaian
-                        )
-                        VALUES (
-                            :id_menu,
-                            :id_bahan,
-                            :jumlah_pemakaian
-                        )
-                    ");
-
-                    foreach ($_POST['resep_bahan'] as $index => $idBahan) {
-                        $takaran = (float) (
-                            $_POST['resep_takaran'][$index] ?? 0
-                        );
-
-                        if ((int) $idBahan > 0 && $takaran > 0) {
-                            $stmtInsertResep->execute([
-                                ':id_menu' => $idMenu,
-                                ':id_bahan' => (int) $idBahan,
-                                ':jumlah_pemakaian' => $takaran,
-                            ]);
-                        }
-                    }
-                }
+                $resepBahan = isset($_POST['resep_bahan']) && is_array($_POST['resep_bahan'])
+                    ? $_POST['resep_bahan']
+                    : [];
+                $resepTakaran = isset($_POST['resep_takaran']) && is_array($_POST['resep_takaran'])
+                    ? $_POST['resep_takaran']
+                    : [];
+                $this->menuModel->simpanResepMenu($idMenu, $resepBahan, $resepTakaran);
 
                 // 3. Simpan Opsi Varian & Bahan Terikat
-                // Hapus opsi lama menu ini (ON DELETE CASCADE otomatis membersihkan menu_opsi_bahan)
-                $stmtHapusOpsi = $this->pdo->prepare("DELETE FROM menu_opsi WHERE id_menu = :id_menu");
-                $stmtHapusOpsi->execute([':id_menu' => $idMenu]);
-
-                if (isset($_POST['grup_opsi']) && is_array($_POST['grup_opsi'])) {
-                    $stmtInsertOpsi = $this->pdo->prepare("
-                        INSERT INTO menu_opsi (id_menu, grup_opsi, nama_opsi, tambahan_harga, is_default)
-                        VALUES (:id_menu, :grup_opsi, :nama_opsi, :tambahan_harga, :is_default)
-                        RETURNING id_opsi
-                    ");
-
-                    $stmtInsertOpsiBahan = $this->pdo->prepare("
-                        INSERT INTO menu_opsi_bahan (id_opsi, id_bahan, faktor_pengali)
-                        VALUES (:id_opsi, :id_bahan, :faktor_pengali)
-                        ON CONFLICT (id_opsi, id_bahan) DO UPDATE SET faktor_pengali = EXCLUDED.faktor_pengali
-                    ");
-
-                    foreach ($_POST['grup_opsi'] as $gIndex => $grup) {
-                        $namaGrup = trim((string) ($grup['nama_grup'] ?? ''));
-                        if ($namaGrup === '') {
-                            continue;
-                        }
-
-                        $daftarOpsi = $grup['opsi'] ?? [];
-                        if (!is_array($daftarOpsi)) {
-                            continue;
-                        }
-
-                        $defaultIndex = isset($grup['default_opsi']) ? (int) $grup['default_opsi'] : -1;
-
-                        foreach ($daftarOpsi as $oIndex => $opsi) {
-                            $namaOpsi = trim((string) ($opsi['nama_opsi'] ?? ''));
-                            if ($namaOpsi === '') {
-                                continue;
-                            }
-
-                            $tambahanHarga = max(0, (float) ($opsi['tambahan_harga'] ?? 0));
-                            $isDefault = ($defaultIndex === (int) $oIndex) || !empty($opsi['is_default']);
-
-                            $stmtInsertOpsi->execute([
-                                ':id_menu' => $idMenu,
-                                ':grup_opsi' => $namaGrup,
-                                ':nama_opsi' => $namaOpsi,
-                                ':tambahan_harga' => $tambahanHarga,
-                                ':is_default' => $isDefault ? 'true' : 'false',
-                            ]);
-
-                            $idOpsiBaru = (int) $stmtInsertOpsi->fetchColumn();
-
-                            $daftarBahan = $opsi['bahan'] ?? [];
-                            if (is_array($daftarBahan)) {
-                                foreach ($daftarBahan as $b) {
-                                    $idBahan = (int) ($b['id_bahan'] ?? 0);
-                                    $faktor = isset($b['faktor_pengali']) && $b['faktor_pengali'] !== ''
-                                        ? (float) $b['faktor_pengali']
-                                        : 1.00;
-
-                                    if ($idBahan > 0) {
-                                        $stmtInsertOpsiBahan->execute([
-                                            ':id_opsi' => $idOpsiBaru,
-                                            ':id_bahan' => $idBahan,
-                                            ':faktor_pengali' => $faktor,
-                                        ]);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                $grupOpsiInput = isset($_POST['grup_opsi']) && is_array($_POST['grup_opsi'])
+                    ? $_POST['grup_opsi']
+                    : [];
+                $this->menuModel->simpanOpsiVarianMenu($idMenu, $grupOpsiInput);
 
                 // 4. Simpan Pemetaan Master Add-On Menu
-                $stmtHapusMenuAddon = $this->pdo->prepare("DELETE FROM menu_addon WHERE id_menu = :id_menu");
-                $stmtHapusMenuAddon->execute([':id_menu' => $idMenu]);
-
-                if (isset($_POST['menu_addon']) && is_array($_POST['menu_addon'])) {
-                    $stmtInsertMenuAddon = $this->pdo->prepare("
-                        INSERT INTO menu_addon (id_menu, id_addon)
-                        VALUES (:id_menu, :id_addon)
-                        ON CONFLICT DO NOTHING
-                    ");
-
-                    foreach ($_POST['menu_addon'] as $idAddon) {
-                        $idAddon = (int) $idAddon;
-                        if ($idAddon > 0) {
-                            $stmtInsertMenuAddon->execute([
-                                ':id_menu' => $idMenu,
-                                ':id_addon' => $idAddon,
-                            ]);
-                        }
-                    }
-                }
+                $addonIds = isset($_POST['menu_addon']) && is_array($_POST['menu_addon'])
+                    ? $_POST['menu_addon']
+                    : [];
+                $this->menuModel->simpanMenuAddon($idMenu, $addonIds);
 
                 // 5. Semua penyimpanan berhasil.
                 $this->pdo->commit();
@@ -445,16 +307,8 @@ class MenuController
         try {
             $this->pdo->beginTransaction();
 
-            // Hapus resep.
-            $stmtResep = $this->pdo->prepare("
-                DELETE FROM resep
-                WHERE id_menu = :id_menu
-            ");
-
-            $stmtResep->execute([':id_menu' => $id]);
-
-            // Hapus produk.
-            // Kelompok dan pilihan kustomisasi ikut terhapus
+            // Hapus produk beserta resepnya.
+            // Opsi varian, pemetaan add-on, dan bahan terikat ikut terhapus
             // melalui ON DELETE CASCADE pada database.
             $berhasil = $this->menuModel->hapusMenu($id);
 
